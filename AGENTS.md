@@ -1,0 +1,62 @@
+# Agent instructions
+
+## Required Dart checks
+
+After changing Dart code, always format all application and test sources and run the analyzer before finishing:
+
+```sh
+dart format lib test integration_test
+flutter analyze
+```
+
+Include any new Dart source directories in the format command. Do not consider a Dart change complete until both commands succeed.
+
+## Running Flutter integration tests on Android
+
+These integration tests run directly on an Android emulator with Flutter; no separate Android instrumentation runner is required.
+
+1. List the available emulators:
+
+   ```sh
+   flutter emulators
+   ```
+
+2. Launch an Android emulator (this repository was verified with the configured Pixel API 34 emulator):
+
+   ```sh
+   flutter emulators --launch Pixel_3a_API_34_extension_level_7_arm64-v8a
+   ```
+
+3. Wait until Android has finished booting:
+
+   ```sh
+   adb wait-for-device
+   while [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; do sleep 2; done
+   ```
+
+4. Get the emulator's device ID:
+
+   ```sh
+   flutter devices
+   ```
+
+   The ID is typically `emulator-5554`, but use the value reported by `flutter devices`.
+
+5. Run an integration-test file on that device:
+
+   ```sh
+   flutter test integration_test/home_test.dart -d emulator-5554
+   ```
+
+   Replace the device ID as needed. Run the other suites the same way:
+
+   ```sh
+   flutter test integration_test/weaves_test.dart -d emulator-5554
+   flutter test integration_test/history_test.dart -d emulator-5554
+   ```
+
+Flutter builds and installs the debug APK before executing the tests. On a new Android SDK installation, the first run can take longer while the required build tools are installed.
+
+## Current test status
+
+The Android test harness is working: the tests build, install, and execute on the emulator. Test assertion failures are currently expected because `lib/main.dart` still contains Flutter's starter counter application, while the integration tests describe the future Lesson Loom UI and behavior. Treat those as application implementation failures, not emulator or test-runner failures.
