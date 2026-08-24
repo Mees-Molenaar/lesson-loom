@@ -1,41 +1,21 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:lesson_loom/main.dart' as app;
+
+import 'helpers/integration_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('Today home page', () {
-    Future<void> launchApp(WidgetTester tester) async {
-      app.main();
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> restartApp(WidgetTester tester) async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      await launchApp(tester);
-    }
-
-    Future<void> openPrimaryDestination(
-      WidgetTester tester,
-      String label,
-    ) async {
-      await tester.tap(find.text(label).last);
-      await tester.pumpAndSettle();
-    }
-
-    String configuration({
+    Map<String, Object?> configuration({
       required String title,
       required String threadTitle,
       required String instruction,
       int startOffsetDays = 0,
       String recurrence = 'daily',
     }) {
-      return jsonEncode({
+      return {
         'format': 'lesson-loom',
         'version': 1,
         'weave': {
@@ -55,7 +35,7 @@ void main() {
             },
           ],
         },
-      });
+      };
     }
 
     Future<void> importDraft(
@@ -66,22 +46,8 @@ void main() {
       int startOffsetDays = 0,
       String recurrence = 'daily',
     }) async {
-      final prominentImport = find.widgetWithText(
-        OutlinedButton,
-        'Import a Weave',
-      );
-      if (prominentImport.evaluate().isNotEmpty) {
-        await tester.tap(prominentImport);
-      } else {
-        await tester.tap(find.byTooltip('Add Weave'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, 'Import a Weave'));
-      }
-      await tester.pumpAndSettle();
-
-      expect(find.text('Import a Weave'), findsWidgets);
-      await tester.enterText(
-        find.byKey(const ValueKey('import-json-field')),
+      await importWeaveDraft(
+        tester,
         configuration(
           title: title,
           threadTitle: threadTitle,
@@ -89,14 +55,8 @@ void main() {
           startOffsetDays: startOffsetDays,
           recurrence: recurrence,
         ),
+        reviewLabels: [title, threadTitle],
       );
-      await tester.tap(find.byKey(const ValueKey('review-import-button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text(title), findsOneWidget);
-      expect(find.text(threadTitle), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('confirm-import-button')));
-      await tester.pumpAndSettle();
     }
 
     Future<void> startWeave(WidgetTester tester, String title) async {

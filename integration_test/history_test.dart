@@ -1,66 +1,19 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:lesson_loom/main.dart' as app;
+
+import 'helpers/integration_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('History page', () {
-    Future<void> launchApp(WidgetTester tester) async {
-      app.main();
-      await tester.pumpAndSettle();
-    }
-
-    Future<void> restartApp(WidgetTester tester) async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      await launchApp(tester);
-    }
-
-    Future<void> openPrimaryDestination(
-      WidgetTester tester,
-      String label,
-    ) async {
-      await tester.tap(find.text(label).last);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> openHistory(WidgetTester tester) async {
       await openPrimaryDestination(tester, 'History');
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
         2,
       );
-    }
-
-    Future<void> importDraft(
-      WidgetTester tester,
-      Map<String, Object?> configuration,
-    ) async {
-      final prominentImport = find.widgetWithText(
-        OutlinedButton,
-        'Import a Weave',
-      );
-      if (prominentImport.evaluate().isNotEmpty) {
-        await tester.tap(prominentImport);
-      } else {
-        await tester.tap(find.byTooltip('Add Weave'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, 'Import a Weave'));
-      }
-      await tester.pumpAndSettle();
-
-      await tester.enterText(
-        find.byKey(const ValueKey('import-json-field')),
-        jsonEncode(configuration),
-      );
-      await tester.tap(find.byKey(const ValueKey('review-import-button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('confirm-import-button')));
-      await tester.pumpAndSettle();
     }
 
     Future<void> selectDate(WidgetTester tester, DateTime date) async {
@@ -112,7 +65,7 @@ void main() {
       Map<String, Object?> configuration, {
       required DateTime startDate,
     }) async {
-      await importDraft(tester, configuration);
+      await importWeaveDraft(tester, configuration);
       final weave = configuration['weave']! as Map<String, Object?>;
       await startWeave(
         tester,
