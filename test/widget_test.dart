@@ -1,30 +1,59 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:lesson_loom/app_shell.dart';
 import 'package:lesson_loom/main.dart';
+import 'package:lesson_loom/pages/today_page.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('App shell shows the three primary destinations', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const LessonLoomApp());
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    final navigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(navigationBar.selectedIndex, 0);
+    expect(
+      navigationBar.destinations.cast<NavigationDestination>().map(
+        (destination) => destination.label,
+      ),
+      orderedEquals(['Today', 'Weaves', 'History']),
+    );
+    expect(find.byType(TodayPage), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('Tapping a navigation destination switches pages', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const LessonLoomApp());
+    await tester.pumpAndSettle();
+
+    // The last match is the NavigationBar label (the page's app bar title
+    // matches too while the page is built inside the IndexedStack).
+    await tester.tap(find.text('Weaves').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      1,
+    );
+    expect(find.byType(WeavesPage), findsOneWidget);
+
+    await tester.tap(find.text('History').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
+    expect(find.byType(HistoryPage), findsOneWidget);
   });
 }
