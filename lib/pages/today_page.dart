@@ -26,8 +26,12 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> {
-  void _push(Widget page) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  Future<void> _push(Widget page) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+    // Create and import mutate the shared store without notifying listeners,
+    // so refresh Today after either route returns.
+    if (mounted) setState(() {});
   }
 
   @override

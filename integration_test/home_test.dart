@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/integration_test_helpers.dart';
 
@@ -88,6 +89,22 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> deleteWeave(WidgetTester tester, String title) async {
+      await openPrimaryDestination(tester, 'Weaves');
+      final card = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(Card),
+      );
+      await tester.tap(
+        find.descendant(of: card, matching: find.byTooltip('More actions')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('is the initial page and provides primary navigation', (
       tester,
     ) async {
@@ -138,6 +155,44 @@ void main() {
           find.widgetWithText(OutlinedButton, 'Import a Weave'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'refreshes Today immediately after creating and importing a Weave',
+      (tester) async {
+        const createdTitle = 'Created directly from Today';
+        const importedTitle = 'Imported directly from Today';
+
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.clear();
+        addTearDown(preferences.clear);
+        await launchApp(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Create a Weave'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), createdTitle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Welcome to Lesson Loom'), findsNothing);
+        expect(find.text('No active Weaves'), findsOneWidget);
+
+        await deleteWeave(tester, createdTitle);
+        await openPrimaryDestination(tester, 'Today');
+        expect(find.text('Welcome to Lesson Loom'), findsOneWidget);
+
+        await importDraft(
+          tester,
+          title: importedTitle,
+          threadTitle: 'Imported Thread',
+          instruction: 'The Today page should refresh as soon as this saves.',
+        );
+
+        expect(find.text('Welcome to Lesson Loom'), findsNothing);
+        expect(find.text('No active Weaves'), findsOneWidget);
+
+        await deleteWeave(tester, importedTitle);
       },
     );
 
