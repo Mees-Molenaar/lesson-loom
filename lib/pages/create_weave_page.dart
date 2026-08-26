@@ -21,12 +21,20 @@ class _CreateWeavePageState extends State<CreateWeavePage> {
   void initState() {
     super.initState();
     _controller.text = '';
+    // The Create button's enabled state depends on the title, so rebuild
+    // the page whenever the title changes.
+    _controller.addListener(_rebuild);
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_rebuild);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   bool get _canCreate => _controller.text.trim().isNotEmpty;

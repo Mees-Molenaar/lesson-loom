@@ -653,7 +653,16 @@ class _EditWeavePageState extends State<_EditWeavePage> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    // The Save button's enabled state depends on the title, so rebuild
+    // the page whenever the title changes.
+    _titleController.addListener(_rebuild);
+  }
+
+  @override
   void dispose() {
+    _titleController.removeListener(_rebuild);
     _titleController.dispose();
     _descriptionController.dispose();
     for (final controller in _instructionControllers.values) {
@@ -663,6 +672,10 @@ class _EditWeavePageState extends State<_EditWeavePage> {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
   }
 
   bool get _canSave => _titleController.text.trim().isNotEmpty;

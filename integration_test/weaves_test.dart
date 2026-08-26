@@ -15,6 +15,7 @@ void main() {
     const finishedWeave = 'Finished mindfulness practice';
     const archivedWeave = 'Archived coaching practice';
     const summaryWeave = 'A week of thoughtful communication';
+    const createdWeave = 'Created patience practice';
 
     const regularWeaves = [
       addActionDraft,
@@ -187,6 +188,62 @@ void main() {
       expect(find.text('Add a Weave'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Create a Weave'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Import a Weave'), findsOneWidget);
+    });
+
+    testWidgets('enables Create once a title is entered', (tester) async {
+      await launchApp(tester);
+      await openPrimaryDestination(tester, 'Weaves');
+
+      await tester.tap(find.byTooltip('Add Weave'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Create a Weave'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create a Weave'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+
+      bool createEnabled() {
+        final button = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Create'),
+        );
+        return button.onPressed != null;
+      }
+
+      expect(
+        createEnabled(),
+        isFalse,
+        reason: 'Create is disabled while the title is empty',
+      );
+
+      await tester.enterText(find.byType(TextField), createdWeave);
+      await tester.pumpAndSettle();
+
+      expect(
+        createEnabled(),
+        isTrue,
+        reason: 'Create becomes enabled after a title has been entered',
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create a Weave'), findsNothing);
+      final card = cardFor(createdWeave);
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('Draft')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Not started')),
+        findsOneWidget,
+      );
+
+      // Remove the created weave so later tests see only their seeded data.
+      await performCardAction(tester, createdWeave, 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text(createdWeave), findsNothing);
     });
 
     testWidgets('groups regular Weaves by lifecycle state', (tester) async {
