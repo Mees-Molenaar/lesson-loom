@@ -1,0 +1,40 @@
+{
+  "format": "lesson-loom",
+  "version": 1,
+  "weave": {
+    "title": "Writing Habit",
+    "description": "A 30-day weave to build a daily writing practice.",
+    "threads": [
+      {
+        "title": "Morning pages",
+        "instruction": "Write 3 pages by hand before checking any screens.",
+        "schedule": {
+          "startOffsetDays": 0,
+          "recurrence": { "type": "daily" },
+          "end": { "type": "after_days", "days": 30 }
+        },
+        "notifications": [
+          {
+            "time": "07:30",
+            "message": "Time for your morning pages.",
+            "questions": [
+              { "text": "What is on your mind right now?" },
+              { "text": "What do you want to finish today?" }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Weekly review",
+        "instruction": "Review the week and pick one focus for next week.",
+        "schedule": {
+          "startOffsetDays": 6,
+          "recurrence": { "type": "once" }
+        },
+        "notifications": [
+          { "time": "18:00", "message": "Weekly review time." }
+        ]
+      }
+    ]
+  }
+}

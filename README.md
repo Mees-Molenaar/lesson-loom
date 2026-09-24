@@ -217,7 +217,15 @@ A validation failure rejects the entire configuration rather than importing part
 
 ### LLM-assisted authoring
 
-The import view includes **Copy configuration instructions**. This copies the current format rules and an example that the user can paste into any LLM conversation together with a description of the Weave they want. The LLM is instructed to return only valid JSON. The user then pastes that JSON into Lesson Loom, reviews validation feedback, and imports it as a Draft.
+The import screen's app bar has an **information button**. Tapping it opens the current format rules and a complete example, with a **Copy prompt** button. The user pastes that prompt into any LLM conversation together with a description of the Weave they want. The LLM is instructed to return only valid JSON. The user then pastes that JSON into Lesson Loom, reviews validation feedback, and imports it as a Draft. A single wrapping markdown code fence around the pasted JSON is stripped automatically.
+
+The prompt text lives in `lib/prompts/import_prompt.dart` and is the only format contract the LLM sees; keep it in sync with the parser in `lib/models/weave.dart`.
+
+Agents and agent harnesses can author import documents with the `lesson-loom-weave` skill (`.pi/skills/lesson-loom-weave/`). It contains the same format specification, design guidance, and a validator that runs the app's own parser on a generated document:
+
+```sh
+dart run .pi/skills/lesson-loom-weave/scripts/validate_import.dart <file.json>
+```
 
 Lesson Loom does not send content to an LLM, connect to an LLM directly, or manage API keys in version one.
 

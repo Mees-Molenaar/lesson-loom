@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/weave.dart';
+import '../prompts/import_prompt.dart';
 import '../services/weave_store.dart';
 
 /// Page that reads a `lesson-loom` import document from a text field, shows a
@@ -57,11 +59,62 @@ class _ImportPageState extends State<ImportPage> {
     Navigator.of(context).pop();
   }
 
+  /// Shows the LLM instructions the user can copy into any LLM conversation
+  /// to generate an import document.
+  void _showInstructions() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Generate this with an LLM'),
+        content: SizedBox(
+          width: 360,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              importInstructions,
+              style: Theme.of(dialogContext).textTheme.bodyMedium,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('close-import-instructions'),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+          TextButton.icon(
+            key: const ValueKey('copy-import-prompt-button'),
+            onPressed: () {
+              Clipboard.setData(const ClipboardData(text: importInstructions));
+              Navigator.of(dialogContext).pop();
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Copied to clipboard')),
+                );
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copy prompt'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final review = _review;
     return Scaffold(
-      appBar: AppBar(title: const Text('Import a Weave')),
+      appBar: AppBar(
+        title: const Text('Import a Weave'),
+        actions: [
+          IconButton(
+            key: const ValueKey('import-info-button'),
+            icon: const Icon(Icons.info_outline),
+            tooltip: 'How to generate this JSON with an LLM',
+            onPressed: _showInstructions,
+          ),
+        ],
+      ),
       body: review == null ? _inputView() : _reviewView(review),
     );
   }

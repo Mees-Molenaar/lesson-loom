@@ -658,7 +658,7 @@ class ThreadOccurrence {
 Weave parseWeaveImport(String source) {
   Object? decoded;
   try {
-    decoded = jsonDecode(source);
+    decoded = jsonDecode(_unwrapCodeFence(source));
   } on FormatException catch (error) {
     throw FormatException('Import JSON could not be decoded: ${error.message}');
   }
@@ -672,6 +672,20 @@ Weave parseWeaveImport(String source) {
     );
   }
   return Weave.fromJson(_asMap(envelope['weave'], 'weave'));
+}
+
+/// Strips a single wrapping markdown code fence (for example
+/// ```json ... ```) that LLMs often add around JSON, so pasted LLM
+/// replies can still be imported. Source without such a fence is
+/// returned trimmed but otherwise unchanged.
+String _unwrapCodeFence(String source) {
+  final trimmed = source.trim();
+  if (!trimmed.startsWith('```')) return trimmed;
+  final lines = trimmed.split('\n');
+  if (lines.length < 3) return trimmed;
+  if (!RegExp(r'^```[a-zA-Z0-9_-]*$').hasMatch(lines.first)) return trimmed;
+  if (lines.last.trim() != '```') return trimmed;
+  return lines.sublist(1, lines.length - 1).join('\n');
 }
 
 Map<String, Object?> _asMap(Object? value, String label) {

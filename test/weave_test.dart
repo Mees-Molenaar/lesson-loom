@@ -170,6 +170,34 @@ void main() {
       );
     });
 
+    test('accepts a document wrapped in a markdown code fence', () {
+      final raw = jsonEncode({
+        'format': 'lesson-loom',
+        'version': 1,
+        'weave': {
+          'title': 'Fenced',
+          'threads': [
+            {
+              'title': 'A thread',
+              'instruction': 'Do the thing.',
+              'schedule': {'startOffsetDays': 0},
+              'notifications': [],
+            },
+          ],
+        },
+      });
+      final weave = parseWeaveImport('```json\n$raw\n```');
+      expect(weave.title, 'Fenced');
+      expect(weave.threads.single.title, 'A thread');
+
+      // A fence-like prefix that is not a wrapping fence must not be
+      // stripped: the document still fails to decode.
+      expect(
+        () => parseWeaveImport('``json\n$raw\n```'),
+        throwsFormatException,
+      );
+    });
+
     test('rejects invalid recurrence, end, and time values', () {
       expect(
         () => parseWeaveImport(
