@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
+import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
 import 'archived_weaves_page.dart';
 import 'create_weave_page.dart';
@@ -37,10 +38,14 @@ String weaveStatusLabel(WeaveStatus status) {
 /// paused weaves, Finish for active or paused weaves, and Archive for any
 /// regular weave.
 class WeavesPage extends StatefulWidget {
-  const WeavesPage({super.key, required this.store});
+  const WeavesPage({super.key, required this.store, this.initialWeaveId});
 
   /// The shared weave store.
   final WeaveStore store;
+
+  /// When set (for example after a notification tap), the detail view of
+  /// this weave is opened as soon as the page is shown.
+  final String? initialWeaveId;
 
   @override
   State<WeavesPage> createState() => _WeavesPageState();
@@ -49,6 +54,18 @@ class WeavesPage extends StatefulWidget {
 class _WeavesPageState extends State<WeavesPage> {
   /// The weave currently shown in the detail view, if any.
   String? _selectedWeaveId;
+
+  @override
+  void initState() {
+    super.initState();
+    // Consume a navigation target handed in by the shell (notification
+    // tap); only open it when the weave still exists.
+    final initialWeaveId = widget.initialWeaveId;
+    if (initialWeaveId != null &&
+        widget.store.weaveById(initialWeaveId) != null) {
+      _selectedWeaveId = initialWeaveId;
+    }
+  }
 
   /// Keeps the list's scroll position under control.
   final ScrollController _listScrollController = ScrollController();
@@ -605,10 +622,15 @@ class _StartWeaveDialogState extends State<_StartWeaveDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () {
+          onPressed: () async {
+            final navigator = Navigator.of(context);
             final startDate = _parseStartDate(_startDateController.text);
+            // Ask for the notification permission before the first active
+            // weave; a refusal never blocks the start itself.
+            await requestNotificationPermissionIfNeeded(widget.store, context);
+            if (!mounted) return;
             widget.store.startWeave(widget.weaveId, startDate);
-            Navigator.of(context).pop();
+            navigator.pop();
           },
           child: const Text('Start Weave'),
         ),

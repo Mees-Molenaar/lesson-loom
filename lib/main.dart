@@ -1,18 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_shell.dart';
+import 'services/notification/notification_registry.dart';
+import 'services/notification/notification_scheduler.dart';
+import 'services/notification/notification_service.dart';
+import 'services/notification/tap_controller.dart';
 import 'services/weave_store.dart';
 
 void main() {
-  // The integration test helper restarts the app by calling main() again in
-  // the same process, so main() must stay synchronous and free of top-level
-  // state.
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const LessonLoomApp());
 }
 
-/// Root widget: a [MaterialApp] themed for Lesson Loom that loads the shared
-/// [WeaveStore] and uses the navigation shell as its home.
 class LessonLoomApp extends StatefulWidget {
   const LessonLoomApp({super.key});
 
@@ -20,15 +22,75 @@ class LessonLoomApp extends StatefulWidget {
   State<LessonLoomApp> createState() => _LessonLoomAppState();
 }
 
-class _LessonLoomAppState extends State<LessonLoomApp> {
+class _LessonLoomAppState extends State<LessonLoomApp>
+    with WidgetsBindingObserver {
   WeaveStore? _store;
+  NotificationTapController? _tapController;
+  bool _resyncScheduled = false;
 
   @override
   void initState() {
     super.initState();
-    WeaveStore.create().then((store) {
-      if (mounted) setState(() => _store = store);
+    WidgetsBinding.instance.addObserver(this);
+    // Notifications are an enhancement, never a launch blocker: if the
+    // plugin fails to initialize the app still runs without reminders.
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final tapController = NotificationTapController();
+    WeaveStore store;
+    NotificationTapController? controllerForUi = tapController;
+    try {
+      final service = LocalNotificationService();
+      await service.initialize(onTapped: tapController.post);
+      final prefs = await SharedPreferences.getInstance();
+      final scheduler = NotificationScheduler(
+        service: service,
+        registry: NotificationRegistry(prefs),
+      );
+      store = await WeaveStore.create(notificationScheduler: scheduler);
+      // Self-heal: resync all alarms (extends the rolling window, replaces
+      // lost alarms, cancels stale ones).
+      unawaited(scheduler.resyncAll(store.listWeaves()));
+    } catch (error) {
+      // Notifications disabled for this run; the rest of the app works.
+      store = await WeaveStore.create();
+      await tapController.dispose();
+      controllerForUi = null;
+      // Keep the debug button useful while diagnosing plugin issues.
+      debugPrint('Lesson Loom: notifications disabled: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _store = store;
+      _tapController = controllerForUi;
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state != AppLifecycleState.resumed) return;
+    // Re-anchor alarms in the device timezone and extend the rolling
+    // window whenever the app comes back to the foreground.
+    if (_resyncScheduled) return;
+    final store = _store;
+    final scheduler = store?.notificationScheduler;
+    if (store == null || scheduler == null) return;
+    _resyncScheduled = true;
+    unawaited(
+      scheduler
+          .resyncAll(store.listWeaves())
+          .whenComplete(() => _resyncScheduled = false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _tapController?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -36,13 +98,14 @@ class _LessonLoomAppState extends State<LessonLoomApp> {
     final store = _store;
     return MaterialApp(
       title: 'Lesson Loom',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
       ),
       home: store == null
-          ? const Scaffold(body: Center(child: Text('Loading Lesson Loom')))
-          : AppShell(store: store),
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : AppShell(store: store, tapController: _tapController),
     );
   }
 }

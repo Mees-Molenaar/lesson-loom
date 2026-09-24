@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/weave.dart';
+import 'notification/notification_scheduler.dart';
+import 'notification/notification_service.dart';
 
 /// Persistent store for weaves, historical occurrence snapshots, and user
 /// responses.
@@ -16,11 +19,14 @@ class WeaveStore {
   ///
   /// Public so tests can inject a mocked [SharedPreferences]; applications
   /// should prefer [create].
-  WeaveStore.fromPreferences(SharedPreferences prefs)
-    : _prefs = prefs,
-      _weaves = _loadWeaves(prefs),
-      _responses = _loadResponseMap(prefs),
-      _occurrences = _loadOccurrences(prefs);
+  WeaveStore.fromPreferences(
+    SharedPreferences prefs, {
+    NotificationScheduler? notificationScheduler,
+  }) : _prefs = prefs,
+       _weaves = _loadWeaves(prefs),
+       _responses = _loadResponseMap(prefs),
+       _occurrences = _loadOccurrences(prefs),
+       _scheduler = notificationScheduler;
 
   static const String _weavesKey = 'lesson_loom.weaves';
   static const String _responsesKey = 'lesson_loom.responses';
@@ -30,12 +36,53 @@ class WeaveStore {
   final List<Weave> _weaves;
   final Map<String, String> _responses;
   final Map<String, ThreadOccurrence> _occurrences;
+  final NotificationScheduler? _scheduler;
 
   /// Creates a store from the platform's shared preferences, loading all
   /// previously persisted weaves, occurrences, and responses.
-  static Future<WeaveStore> create() async {
+  static Future<WeaveStore> create({
+    NotificationScheduler? notificationScheduler,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    return WeaveStore.fromPreferences(prefs);
+    return WeaveStore.fromPreferences(
+      prefs,
+      notificationScheduler: notificationScheduler,
+    );
+  }
+
+  /// The scheduler that keeps the platform alarms in sync with the weaves,
+  /// or `null` when notifications are disabled (host tests, plugin
+  /// failure).
+  NotificationScheduler? get notificationScheduler => _scheduler;
+
+  /// The notification service behind the scheduler, or `null` when
+  /// notifications are disabled. The UI uses this for permission prompts.
+  NotificationService? get notificationService => _scheduler?.service;
+
+  /// (Re)schedules the notifications for [id], or cancels them when the
+  /// weave no longer wants any. Never throws: a notification failure must
+  /// not break a weave mutation.
+  Future<void> _resyncWeaveNotifications(String id) async {
+    final scheduler = _scheduler;
+    final weave = weaveById(id);
+    if (scheduler == null || weave == null) return;
+    try {
+      await scheduler.resyncWeave(weave);
+    } catch (_) {
+      // The alarms stay out of sync until the next resync (app resume or
+      // start); the weave itself is never affected.
+    }
+  }
+
+  /// Cancels all pending notifications for [id].
+  Future<void> _cancelWeaveNotifications(String id) async {
+    final scheduler = _scheduler;
+    if (scheduler == null) return;
+    try {
+      await scheduler.cancelWeave(id);
+    } catch (_) {
+      // See [_resyncWeaveNotifications].
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -78,6 +125,7 @@ class WeaveStore {
       _weaves.add(weave);
     }
     _persistWeaves();
+    unawaited(_resyncWeaveNotifications(weave.id));
     return weave;
   }
 
@@ -87,6 +135,9 @@ class WeaveStore {
   /// the days in between are snapshotted immediately, so History records
   /// the authored content the weave was started with.
   Weave startWeave(String id, DateTime startDate) {
+    // _applyToWeave already reschedules the notifications for the updated
+    // weave; resyncing again here would interleave with the first pass and
+    // leak alarms the registry no longer tracks.
     final updated = _applyToWeave(
       id,
       (weave) => weave.copyWith(
@@ -139,6 +190,7 @@ class WeaveStore {
     _persistWeaves();
     _persistResponses();
     _persistOccurrences();
+    unawaited(_cancelWeaveNotifications(id));
   }
 
   Weave _applyToWeave(String id, Weave Function(Weave) transform) {
@@ -146,6 +198,7 @@ class WeaveStore {
     final index = _weaves.indexWhere((value) => value.id == id);
     _weaves[index] = updated;
     _persistWeaves();
+    unawaited(_resyncWeaveNotifications(id));
     return updated;
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
+import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
 import 'weaves_page.dart';
 
@@ -49,7 +50,11 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
     setState(() => _startDate = dateOnly(selected));
   }
 
-  void _startWeave() {
+  Future<void> _startWeave() async {
+    // Ask for the notification permission before the first active weave;
+    // a refusal never blocks the start itself.
+    await requestNotificationPermissionIfNeeded(widget.store, context);
+    if (!mounted) return;
     widget.store.startWeave(widget.weaveId, _startDate);
     // The detail stays in place; hiding the form reveals the weave's new
     // status (Active) read from the store.
