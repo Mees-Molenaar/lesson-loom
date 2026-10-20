@@ -1,11 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/integration_test_helpers.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  // Each test starts from an empty store and leaves one behind: tests are
+  // independent of run order, and an interrupted run leaves at most the
+  // single in-flight test's data instead of accumulating active Weaves
+  // (and their notifications) across the whole suite.
+  setUp(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.clear();
+  });
+
+  tearDown(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.clear();
+  });
 
   group('Weaves page', () {
     const addActionDraft = 'Saved from the add action';
@@ -340,6 +355,12 @@ void main() {
 
     testWidgets('opens Weave Detail when a card is tapped', (tester) async {
       await launchApp(tester);
+      await importDraft(
+        tester,
+        title: summaryWeave,
+        description: 'Practice listening and responding with care.',
+        threadTitles: const ['Listen first', 'Acknowledge feelings'],
+      );
       await openPrimaryDestination(tester, 'Weaves');
 
       await tester.tap(find.text(summaryWeave));
@@ -365,7 +386,16 @@ void main() {
       tester,
     ) async {
       await launchApp(tester);
+      await importDraft(tester, title: draftWeave);
       await openPrimaryDestination(tester, 'Weaves');
+      await importDraft(tester, title: activeWeave);
+      await startWeave(tester, activeWeave);
+      await importDraft(tester, title: pausedWeave);
+      await startWeave(tester, pausedWeave);
+      await performCardAction(tester, pausedWeave, 'Pause');
+      await importDraft(tester, title: finishedWeave);
+      await startWeave(tester, finishedWeave);
+      await performCardAction(tester, finishedWeave, 'Finish');
 
       await expectCardActions(tester, draftWeave, const [
         'Edit',
@@ -395,7 +425,11 @@ void main() {
 
     testWidgets('opens archived Weaves from the app bar', (tester) async {
       await launchApp(tester);
+      for (final title in allSeededWeaves) {
+        await importDraft(tester, title: title);
+      }
       await openPrimaryDestination(tester, 'Weaves');
+      await performCardAction(tester, archivedWeave, 'Archive');
 
       await tester.tap(find.byTooltip('Archived Weaves'));
       await tester.pumpAndSettle();
@@ -413,7 +447,11 @@ void main() {
       tester,
     ) async {
       await launchApp(tester);
+      for (final title in allSeededWeaves) {
+        await importDraft(tester, title: title);
+      }
       await openPrimaryDestination(tester, 'Weaves');
+      await performCardAction(tester, archivedWeave, 'Archive');
       for (final title in regularWeaves) {
         await performCardAction(tester, title, 'Archive');
       }
@@ -438,7 +476,13 @@ void main() {
 
     testWidgets('shows an empty state in archived mode', (tester) async {
       await launchApp(tester);
+      for (final title in allSeededWeaves) {
+        await importDraft(tester, title: title);
+      }
       await openPrimaryDestination(tester, 'Weaves');
+      for (final title in allSeededWeaves) {
+        await performCardAction(tester, title, 'Archive');
+      }
       await tester.tap(find.text('View archived Weaves'));
       await tester.pumpAndSettle();
 
@@ -459,6 +503,7 @@ void main() {
       tester,
     ) async {
       await launchApp(tester);
+      await importDraft(tester, title: archivedWeave);
       await openPrimaryDestination(tester, 'Weaves');
       await performCardAction(tester, archivedWeave, 'Archive');
       await tester.tap(find.byTooltip('Archived Weaves'));

@@ -8,6 +8,20 @@ import 'helpers/integration_test_helpers.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  // Each test starts from an empty store and leaves one behind: tests are
+  // independent of run order, and an interrupted run leaves at most the
+  // single in-flight test's data instead of accumulating active Weaves
+  // (and their notifications) across the whole suite.
+  setUp(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.clear();
+  });
+
+  tearDown(() async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.clear();
+  });
+
   group('Today home page', () {
     Map<String, Object?> configuration({
       required String title,
