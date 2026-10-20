@@ -42,7 +42,23 @@ These integration tests run directly on an Android emulator with Flutter; no sep
 
    The ID is typically `emulator-5554`, but use the value reported by `flutter devices`.
 
-5. Run an integration-test file on that device:
+5. Grant the notification permission, then run. Starting a Weave requires
+   `POST_NOTIFICATIONS` on Android 14, and the test runner (re)installs the
+   app, which wipes any earlier grant. On a headless emulator nobody can
+   answer the runtime permission dialog, so an ungranted run leaves the
+   dialog pending and every Weave-starting test fails. Install the app,
+   grant the permission, then run the tests:
+
+   ```sh
+   flutter build apk --debug
+   adb install -r build/app/outputs/flutter-apk/app-debug.apk
+   adb shell pm grant com.cabbagemees.lesson_loom android.permission.POST_NOTIFICATIONS
+   ```
+
+   The runner also uninstalls the app when a run finishes, so repeat the
+   grant before each run.
+
+6. Run an integration-test file on that device:
 
    ```sh
    flutter test integration_test/home_test.dart -d emulator-5554
@@ -59,4 +75,4 @@ Flutter builds and installs the debug APK before executing the tests. On a new A
 
 ## Current test status
 
-The Android test harness is working: the tests build, install, and execute on the emulator. Test assertion failures are currently expected because `lib/main.dart` still contains Flutter's starter counter application, while the integration tests describe the future Lesson Loom UI and behavior. Treat those as application implementation failures, not emulator or test-runner failures.
+The Android test harness is working: the tests build, install, and execute on the emulator, and the home, Weaves, and history integration suites pass. Each test clears SharedPreferences in `setUp` and `tearDown`, so every test starts from an empty store; an interrupted run leaves at most the data of the single in-flight test.
