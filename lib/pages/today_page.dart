@@ -144,7 +144,21 @@ class _TodayPageState extends State<TodayPage> {
                   for (final thread in threads)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(thread.title),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(thread.title),
+                          if (thread.notifications.isNotEmpty)
+                            Text(
+                              thread.notifications
+                                  .map(
+                                    (notification) => notification.timeString,
+                                  )
+                                  .join(', '),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                        ],
+                      ),
                     ),
                 ],
               ),

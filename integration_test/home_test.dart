@@ -263,6 +263,14 @@ void main() {
           findsOneWidget,
         );
         expect(
+          find.descendant(of: communicationCard, matching: find.text('08:00')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: feedbackCard, matching: find.text('08:00')),
+          findsOneWidget,
+        );
+        expect(
           find.widgetWithText(FilledButton, 'Create a Weave'),
           findsNothing,
         );

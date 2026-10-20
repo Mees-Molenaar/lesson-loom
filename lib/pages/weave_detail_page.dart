@@ -122,6 +122,21 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(thread.instruction),
+                const SizedBox(height: 4),
+                if (thread.notifications.isEmpty)
+                  Text(
+                    'No reminders',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  for (final notification in thread.notifications)
+                    Text(
+                      notification.message.isNotEmpty
+                          ? '${notification.timeString} — '
+                                '${notification.message}'
+                          : notification.timeString,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
               ],
             ),
           ),

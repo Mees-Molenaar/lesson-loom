@@ -349,6 +349,14 @@ void main() {
       expect(find.text(summaryWeave), findsOneWidget);
       expect(find.text('Listen first'), findsOneWidget);
       expect(find.text('Acknowledge feelings'), findsOneWidget);
+      expect(
+        find.text('08:00 — Remember to practice Listen first.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('08:00 — Remember to practice Acknowledge feelings.'),
+        findsOneWidget,
+      );
       await tester.pageBack();
       await tester.pumpAndSettle();
     });
