@@ -251,6 +251,10 @@ void main() {
         );
         await startWeave(tester, 'Giving better feedback');
 
+        // Both Weaves remind at 08:00, so starting the second one notes the
+        // overlap (the detail-page start path).
+        expect(find.textContaining('will also come from'), findsOneWidget);
+
         // Rebuilding the application forces Today to load the Weaves and
         // Threads from persistent storage rather than retaining widget state.
         await restartApp(tester);

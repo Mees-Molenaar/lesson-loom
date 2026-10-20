@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
+import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
 import 'weaves_page.dart';
@@ -59,6 +60,7 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
     // The detail stays in place; hiding the form reveals the weave's new
     // status (Active) read from the store.
     setState(() => _showStartForm = false);
+    warnAboutOverlappingReminders(widget.store, context, widget.weaveId);
   }
 
   List<Widget> _startForm() {

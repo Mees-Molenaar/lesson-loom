@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
+import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
 import 'archived_weaves_page.dart';
@@ -287,6 +288,9 @@ class _WeavesPageState extends State<WeavesPage> {
     );
     if (!mounted) return;
     setState(() {});
+    // The dialog's own context is gone once it pops, so the overlap note is
+    // shown from here, only when the user actually started the weave.
+    warnAboutOverlappingReminders(widget.store, context, weave.id);
   }
 
   /// A compact card row: the title, the description (when present), and one

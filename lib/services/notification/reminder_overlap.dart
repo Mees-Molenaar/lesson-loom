@@ -1,0 +1,53 @@
+import 'package:flutter/material.dart';
+
+import '../../models/weave.dart';
+import '../weave_store.dart';
+
+/// The times of day (minutes) at which [weave] has a reminder.
+Set<int> reminderTimes(Weave weave) {
+  return {
+    for (final thread in weave.threads)
+      for (final notification in thread.notifications)
+        notification.timeOfDayMinutes,
+  };
+}
+
+/// The titles of other active weaves that have at least one reminder at a
+/// time of day shared with [weave].
+///
+/// The scheduler notifies for every active notification entry, so starting a
+/// weave whose times overlap another active weave means the user will get a
+/// notification from each. Because reminder times were not visible in the UI,
+/// such duplicates were impossible to see coming.
+List<String> overlappingReminderTitles(WeaveStore store, Weave weave) {
+  final times = reminderTimes(weave);
+  if (times.isEmpty) return const [];
+  return [
+    for (final other in store.listWeaves())
+      if (other.id != weave.id && other.status == WeaveStatus.active)
+        if (reminderTimes(other).any(times.contains)) other.title,
+  ];
+}
+
+/// Shows a note below the current screen when [startedWeaveId] is now active
+/// and overlaps the reminder times of another active weave. Does nothing
+/// when there is no overlap.
+void warnAboutOverlappingReminders(
+  WeaveStore store,
+  BuildContext context,
+  String startedWeaveId,
+) {
+  final weave = store.weaveById(startedWeaveId);
+  if (weave == null || weave.status != WeaveStatus.active) return;
+  final titles = overlappingReminderTitles(store, weave);
+  if (titles.isEmpty || !context.mounted) return;
+  final quoted = titles.map((title) => '"$title"').join(' and ');
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        'Heads up: reminders will also come from $quoted at the same '
+        'time. You will get a notification from each.',
+      ),
+    ),
+  );
+}

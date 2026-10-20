@@ -423,6 +423,22 @@ void main() {
       ]);
     });
 
+    testWidgets('warns when the new reminder time overlaps an active Weave', (
+      tester,
+    ) async {
+      await launchApp(tester);
+      await importDraft(tester, title: activeWeave);
+      await openPrimaryDestination(tester, 'Weaves');
+      await startWeave(tester, activeWeave);
+      expect(find.textContaining('will also come from'), findsNothing);
+
+      await importDraft(tester, title: draftWeave);
+      await startWeave(tester, draftWeave);
+
+      expect(find.textContaining('will also come from'), findsOneWidget);
+      expect(find.textContaining('"$activeWeave"'), findsOneWidget);
+    });
+
     testWidgets('opens archived Weaves from the app bar', (tester) async {
       await launchApp(tester);
       for (final title in allSeededWeaves) {
