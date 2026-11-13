@@ -4,9 +4,12 @@ import '../models/weave.dart';
 import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
-import 'weaves_page.dart';
+import '../theme/loom_tokens.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_section_header.dart';
+import '../widgets/loom/loom_status_chip.dart';
 
-/// Minimal detail view of a single weave.
+/// Detail view of a single weave.
 ///
 /// Rendered inside the Weaves destination rather than as a pushed route, so
 /// the primary navigation bar stays available while the detail is open.
@@ -63,26 +66,46 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
     warnAboutOverlappingReminders(widget.store, context, widget.weaveId);
   }
 
-  List<Widget> _startForm() {
-    return [
-      const Text('Start date'),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        key: const ValueKey('start-date-field'),
-        onPressed: _pickStartDate,
-        child: Text(dateKey(_startDate)),
+  /// The start form for a draft weave: a start date (default today) and the
+  /// confirm action.
+  Widget _startForm() {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return LoomCard(
+      margin: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Start date',
+            style: textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: Loom.space8),
+          OutlinedButton(
+            key: const ValueKey('start-date-field'),
+            onPressed: _pickStartDate,
+            child: Text(dateKey(_startDate)),
+          ),
+          const SizedBox(height: Loom.space12),
+          FilledButton(
+            onPressed: _startWeave,
+            child: const Text('Start Weave'),
+          ),
+        ],
       ),
-      const SizedBox(height: 12),
-      FilledButton(onPressed: _startWeave, child: const Text('Start Weave')),
-    ];
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final weave = widget.store.weaveById(widget.weaveId);
     if (weave == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Loom.space16),
       children: [
         Row(
           children: [
@@ -91,53 +114,117 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
               icon: const Icon(Icons.arrow_back),
               onPressed: widget.onBack,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 4),
             Text(
               'Weave Detail',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 0.3,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(weave.title, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(weaveStatusLabel(weave.status)),
-        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LoomStatusAvatar(status: weave.status, size: Loom.avatarSizeLarge),
+            const SizedBox(width: Loom.space12),
+            Expanded(child: Text(weave.title, style: textTheme.headlineSmall)),
+          ],
+        ),
+        const SizedBox(height: Loom.space12),
+        Wrap(
+          spacing: Loom.space8,
+          runSpacing: Loom.space4,
+          children: [
+            LoomStatusChip(status: weave.status),
+            if (weave.isStarted)
+              Text(
+                'Started ${Loom.shortDate(weave.startDate!)}',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+        if (weave.description != null && weave.description!.isNotEmpty) ...[
+          const SizedBox(height: Loom.space10),
+          Text(
+            weave.description!,
+            style: textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         if (weave.status == WeaveStatus.draft) ...[
+          const SizedBox(height: Loom.space16),
           if (_showStartForm)
-            ..._startForm()
+            _startForm()
           else
             FilledButton(
               onPressed: () => setState(() => _showStartForm = true),
               child: const Text('Start'),
             ),
-          const SizedBox(height: 16),
         ],
+        LoomSectionHeader(
+          label: weave.threads.length == 1 ? 'Thread' : 'Threads',
+          count: weave.threads.length,
+          padding: const EdgeInsets.fromLTRB(0, Loom.space20, 0, Loom.space8),
+        ),
         for (final thread in weave.threads)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+          LoomCard(
+            margin: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   thread.title,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                Text(thread.instruction),
-                const SizedBox(height: 4),
+                const SizedBox(height: Loom.space6),
+                Text(
+                  thread.instruction,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 if (thread.notifications.isEmpty)
-                  Text(
-                    'No reminders',
-                    style: Theme.of(context).textTheme.bodySmall,
+                  Padding(
+                    padding: const EdgeInsets.only(top: Loom.space8),
+                    child: Text(
+                      'No reminders',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   )
                 else
                   for (final notification in thread.notifications)
-                    Text(
-                      notification.message.isNotEmpty
-                          ? '${notification.timeString} — '
-                                '${notification.message}'
-                          : notification.timeString,
-                      style: Theme.of(context).textTheme.bodySmall,
+                    Padding(
+                      padding: const EdgeInsets.only(top: Loom.space8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.notifications_outlined,
+                            size: 16,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: Loom.space6),
+                          Expanded(
+                            child: Text(
+                              notification.message.isNotEmpty
+                                  ? '${notification.timeString} — '
+                                        '${notification.message}'
+                                  : notification.timeString,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
               ],
             ),

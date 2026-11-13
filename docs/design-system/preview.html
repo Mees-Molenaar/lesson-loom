@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Quiet Practice · Lesson Loom design system</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { font-family: Arial, Helvetica, sans-serif; color-scheme: light; }
+    body { margin: 0; background: var(--surface, #F8F7F2); color: var(--onSurface, #202C29); font-size: 16px; line-height: 1.5; }
+    a { color: var(--primary); text-underline-offset: 4px; }
+    button, select, textarea { font: inherit; }
+    button, select { min-height: 48px; }
+    button, a, select, textarea { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    h1, h2, h3, h4, p { margin: 0; }
+    h2 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -1px; line-height: 1.2; font-weight: 600; }
+    h3 { font-size: 22px; line-height: 28px; font-weight: 600; }
+    h4 { font-size: 16px; line-height: 24px; font-weight: 600; }
+    code { font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+    .wrap { width: min(1184px, 100% - 64px); margin-inline: auto; }
+    .muted { color: var(--onSurfaceVariant); }
+    .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: var(--onSurfaceVariant); }
+    .skip { position: absolute; top: -100px; left: 16px; padding: 12px; background: var(--surface); z-index: 5; }
+    .skip:focus { top: 8px; }
+    .site-header { border-bottom: 1px solid var(--outlineVariant); }
+    .header-row { min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-block: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; letter-spacing: -.3px; }
+    .brand-mark { width: 40px; height: 40px; color: var(--primary); }
+    .header-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; font-size: 14px; }
+    .theme-label { display: flex; gap: 8px; align-items: center; }
+    select { border: 1px solid var(--outline); border-radius: 999px; padding: 8px 16px; background: var(--surface); color: var(--onSurface); }
+    .hero { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 64px; padding-block: 88px 72px; }
+    .hero h1 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(56px, 7.4vw, 100px); font-weight: 400; line-height: 1.02; letter-spacing: -4px; margin-block: 24px; }
+    .hero h1 em { color: var(--primary); font-weight: 400; }
+    .hero .intro { max-width: 470px; color: var(--onSurfaceVariant); font-size: 18px; line-height: 1.65; }
+    .hero-links { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 32px; font-size: 14px; }
+    .hero-links a { display: inline-flex; align-items: center; min-height: 48px; }
+    .art { aspect-ratio: 1; border-radius: 50% 50% 20px 20px; background: var(--surfaceContainerLow); display: grid; place-items: center; position: relative; overflow: hidden; }
+    .art svg { width: 84%; height: auto; }
+    .art-caption { position: absolute; bottom: 24px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--onSurfaceVariant); }
+    .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; border-block: 1px solid var(--outlineVariant); padding-block: 28px; }
+    .principles article { display: flex; gap: 16px; }
+    .principles .number { color: var(--primary); font: italic 24px Georgia, serif; }
+    .principles p { font-size: 14px; color: var(--onSurfaceVariant); margin-top: 4px; }
+    section { scroll-margin-top: 24px; }
+    .section { padding-block: 64px; border-bottom: 1px solid var(--outlineVariant); }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 32px; margin-bottom: 32px; }
+    .section-heading .eyebrow { margin-bottom: 12px; }
+    .section-heading > p { max-width: 370px; font-size: 14px; color: var(--onSurfaceVariant); }
+    .screen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+    .screen-stage { background: var(--surfaceContainerLow); border-radius: 28px; padding: 32px; }
+    .stage-label { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--onSurfaceVariant); margin-bottom: 24px; }
+    .stage-label strong { color: var(--onSurface); font-size: 14px; font-weight: 600; }
+    .screen { max-width: 390px; margin-inline: auto; background: var(--surface); border: 1px solid var(--outlineVariant); border-radius: 28px; overflow: hidden; }
+    .appbar { min-height: 72px; padding: 12px 16px; display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; gap: 8px; text-align: center; }
+    .appbar h3 { font-size: 22px; }
+    .icon { width: 24px; height: 24px; display: inline-block; flex-shrink: 0; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .screen-body { padding: 8px 16px 24px; }
+    .date { font-size: 12px; color: var(--onSurfaceVariant); margin-bottom: 16px; }
+    .card { padding: 16px; background: var(--surfaceContainerLow); border: 1px solid var(--outlineVariant); border-radius: 20px; }
+    .card + .card { margin-top: 12px; }
+    .card-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .card-top > div:last-child { min-width: 0; flex: 1; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--tone-active-container); color: var(--tone-active-onContainer); display: grid; place-items: center; flex-shrink: 0; }
+    .small { font-size: 12px; line-height: 16px; }
+    .body-medium { font-size: 14px; line-height: 20px; }
+    .practice-title { margin-bottom: 8px; }
+    .practice-instruction { font-size: 16px; line-height: 24px; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; line-height: 16px; font-weight: 600; max-width: 100%; }
+    .chip .icon { width: 16px; height: 16px; }
+    .time { color: var(--onSurfaceVariant); background: var(--surfaceContainerHighest); }
+    .question-block { border-top: 1px solid var(--outlineVariant); margin-top: 16px; padding-top: 16px; }
+    .question-block .chip { margin-bottom: 12px; }
+    .question-block .text-action { display: block; margin-top: 12px; }
+    .text-action { color: var(--primary); font-size: 14px; font-weight: 600; }
+    .nav-demo { display: flex; justify-content: space-around; gap: 8px; background: var(--surfaceContainerLow); padding: 12px 8px; min-height: 68px; }
+    .nav-item { flex: 1; text-align: center; font-size: 12px; color: var(--onSurfaceVariant); }
+    .nav-item > span { width: 56px; min-height: 30px; display: grid; place-items: center; margin: 0 auto 4px; border-radius: 999px; }
+    .nav-item.selected { color: var(--onSecondaryContainer); font-weight: 600; }
+    .nav-item.selected > span { background: var(--secondaryContainer); }
+    .context { margin-bottom: 20px; }
+    .context h4 { margin-block: 8px; }
+    .context .date { margin: 12px 0 0; }
+    .question-card { margin-bottom: 20px; }
+    .field-label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+    .response-example, textarea { width: 100%; min-height: 160px; background: var(--surfaceContainerLowest); border: 1px solid var(--outline); border-radius: 14px; padding: 16px; color: var(--onSurface); font-size: 16px; line-height: 24px; }
+    textarea { resize: vertical; }
+    textarea::placeholder { color: var(--onSurfaceVariant); opacity: 1; }
+    .help { font-size: 12px; color: var(--onSurfaceVariant); margin-top: 8px; }
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; padding: 12px 20px; border-radius: 999px; background: var(--primary); color: var(--onPrimary); border: 1px solid transparent; font-size: 14px; font-weight: 600; line-height: 20px; text-align: center; text-decoration: none; }
+    .button.outlined { border-color: var(--outline); color: var(--primary); background: transparent; }
+    .button.quiet { background: transparent; color: var(--primary); }
+    .button.destructive { color: var(--onError); background: var(--error); }
+    .button:disabled { color: color-mix(in srgb, var(--onSurface) 38%, transparent); background: color-mix(in srgb, var(--onSurface) 12%, transparent); }
+    button.button:not(:disabled):hover { filter: brightness(.96); }
+    button.button:not(:disabled):active { transform: translateY(1px); }
+    .button-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .screen-note { margin: 16px auto 0; max-width: 390px; font-size: 12px; color: var(--onSurfaceVariant); }
+    .color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+    .swatch { min-width: 0; }
+    .swatch-color { height: 104px; border: 1px solid var(--outlineVariant); border-radius: 14px; margin-bottom: 12px; display: flex; align-items: end; padding: 12px; font-size: 22px; font-weight: 600; }
+    .swatch strong { display: block; font-size: 14px; font-weight: 600; }
+    .swatch code { color: var(--onSurfaceVariant); }
+    .token-note { margin-top: 24px; font-size: 14px; color: var(--onSurfaceVariant); }
+    .type-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; }
+    .type-specimen { padding: 20px 0; border-bottom: 1px solid var(--outlineVariant); }
+    .type-specimen:first-child { padding-top: 0; }
+    .type-specimen code { display: block; margin-top: 8px; color: var(--onSurfaceVariant); }
+    .type-hero { font-size: 24px; line-height: 30px; font-weight: 700; }
+    .spacing-bars { margin-top: 24px; }
+    .spacing-row { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; font-size: 12px; color: var(--onSurfaceVariant); }
+    .spacing-row span { width: 20px; }
+    .spacing-row i { display: block; height: 12px; width: calc(var(--n) * 4px); max-width: calc(100% - 40px); background: var(--primary); border-radius: 2px; }
+    .radius-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 32px; }
+    .radius-sample { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid var(--outline); background: var(--surfaceContainerLow); font-size: 12px; color: var(--onSurfaceVariant); }
+    .component-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .component-panel { padding: 24px; border: 1px solid var(--outlineVariant); border-radius: 20px; }
+    .component-panel > p { color: var(--onSurfaceVariant); font-size: 14px; margin-top: 8px; }
+    .status-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .demo-form { margin-top: 24px; }
+    .demo-form textarea { min-height: 120px; }
+    .feedback { min-height: 40px; margin-top: 12px; font-size: 14px; color: var(--onSurfaceVariant); }
+    .empty-example { text-align: center; padding-block: 24px; }
+    .empty-plate { width: 72px; height: 72px; margin: 0 auto 20px; display: grid; place-items: center; border-radius: 20px; color: var(--onSurfaceVariant); background: var(--surfaceContainerHighest); }
+    .empty-plate .icon { width: 34px; height: 34px; }
+    .empty-example p { max-width: 300px; margin: 8px auto 0; font-size: 14px; color: var(--onSurfaceVariant); }
+    .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+    .rule { border-top: 2px solid var(--primary); padding-top: 20px; }
+    .rule:last-child { border-color: var(--outline); }
+    .rule ul { padding-left: 20px; margin-bottom: 0; color: var(--onSurfaceVariant); }
+    .rule li + li { margin-top: 8px; }
+    footer { padding-block: 32px 48px; display: flex; justify-content: space-between; gap: 24px; font-size: 12px; color: var(--onSurfaceVariant); }
+    footer a { display: inline-flex; align-items: center; min-height: 48px; }
+    .symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
+    @media (max-width: 960px) {
+      .hero { gap: 32px; padding-block: 56px; }
+      .screen-stage { padding: 20px; }
+      .color-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 700px) {
+      .wrap { width: calc(100% - 32px); }
+      .header-tools { gap: 12px; }
+      .hero { grid-template-columns: 1fr; gap: 32px; }
+      .hero h1 { letter-spacing: -2px; }
+      .art { max-width: 360px; width: 100%; justify-self: center; }
+      .principles, .screen-grid, .type-layout, .component-grid, .rules { grid-template-columns: 1fr; }
+      .section-heading { flex-direction: column; align-items: start; gap: 16px; }
+      .section { padding-block: 40px; }
+      .screen-stage { padding: 16px; }
+      .screen { border-radius: 20px; }
+      .screen-body { padding-inline: 12px; }
+      .card { padding: 16px; }
+      .appbar { grid-template-columns: 24px 1fr 24px; padding-inline: 12px; }
+      .appbar h3 { font-size: 20px; }
+      .color-grid { grid-template-columns: repeat(2, 1fr); }
+      .component-panel { padding: 20px; }
+      footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+    @media print { .header-tools, .hero-links, .demo-form { display: none; } .section { break-inside: avoid; } }
+  </style>
+  <script id="design-tokens" type="application/json">{"name":"Lesson Loom — Quiet Practice","version":1,"status":"target-design-not-yet-applied-to-Flutter","units":{"layout":"Flutter logical pixels / CSS px","type":"Flutter sp at default scale / CSS px","duration":"milliseconds"},"color":{"light":{"surface":"#F8F7F2","surfaceContainerLowest":"#FFFDF8","surfaceContainerLow":"#F1F1E8","surfaceContainer":"#EDEFE5","surfaceContainerHigh":"#E9ECE3","surfaceContainerHighest":"#E7ECE1","onSurface":"#202C29","onSurfaceVariant":"#53635D","primary":"#0F766E","onPrimary":"#FFFFFF","primaryContainer":"#D9EDE6","onPrimaryContainer":"#153F38","secondary":"#626B48","onSecondary":"#FFFFFF","secondaryContainer":"#E8ECD9","onSecondaryContainer":"#343D25","tertiary":"#855C38","onTertiary":"#FFFFFF","tertiaryContainer":"#F5E6D4","onTertiaryContainer":"#51361F","outline":"#748079","outlineVariant":"#D7DED4","error":"#A63832","onError":"#FFFFFF","errorContainer":"#FBE5E0","onErrorContainer":"#6C241F","inverseSurface":"#293832","onInverseSurface":"#F1F4ED","inversePrimary":"#8CD5C3","scrim":"#000000"},"dark":{"surface":"#131C19","surfaceContainerLowest":"#101814","surfaceContainerLow":"#1E2B25","surfaceContainer":"#243129","surfaceContainerHigh":"#29372F","surfaceContainerHighest":"#334339","onSurface":"#E5EBE3","onSurfaceVariant":"#B6C4BA","primary":"#8CD5C3","onPrimary":"#00382F","primaryContainer":"#245046","onPrimaryContainer":"#B5EBDD","secondary":"#C4CDA6","onSecondary":"#2D361D","secondaryContainer":"#414A30","onSecondaryContainer":"#E2E9CC","tertiary":"#E6BD98","onTertiary":"#452B15","tertiaryContainer":"#5D4027","onTertiaryContainer":"#FFDCBD","outline":"#8B9C90","outlineVariant":"#3D5044","error":"#FFB4A9","onError":"#5F1411","errorContainer":"#76302A","onErrorContainer":"#FFDAD3","inverseSurface":"#E5EBE3","onInverseSurface":"#202C29","inversePrimary":"#0F766E","scrim":"#000000"}},"tone":{"light":{"draft":{"container":"#EDEFE9","onContainer":"#536058","icon":"edit_outlined"},"active":{"container":"#E2EFDF","onContainer":"#365B37","icon":"play_circle_outline"},"paused":{"container":"#F6ECCE","onContainer":"#76591F","icon":"pause_circle_outline"},"finished":{"container":"#E4EBF2","onContainer":"#425C76","icon":"check_circle_outline"},"archived":{"container":"#EDEFE9","onContainer":"#536058","icon":"archive_outlined"},"answered":{"container":"#D9EDE6","onContainer":"#153F38","icon":"check_circle_outline"},"unanswered":{"container":"#EDEFE9","onContainer":"#536058","icon":"chat_bubble_outline"}},"dark":{"draft":{"container":"#303D34","onContainer":"#C1CCC3","icon":"edit_outlined"},"active":{"container":"#2B4430","onContainer":"#B0D4A8","icon":"play_circle_outline"},"paused":{"container":"#493D23","onContainer":"#E7CF95","icon":"pause_circle_outline"},"finished":{"container":"#2D3D4C","onContainer":"#B7CCE1","icon":"check_circle_outline"},"archived":{"container":"#303D34","onContainer":"#C1CCC3","icon":"archive_outlined"},"answered":{"container":"#245046","onContainer":"#B5EBDD","icon":"check_circle_outline"},"unanswered":{"container":"#303D34","onContainer":"#C1CCC3","icon":"chat_bubble_outline"}}},"type":{"headlineSmall":{"size":24,"lineHeight":30,"weight":700,"tracking":0},"titleLarge":{"size":22,"lineHeight":28,"weight":600,"tracking":0},"titleMedium":{"size":16,"lineHeight":24,"weight":600,"tracking":0.15},"titleSmall":{"size":14,"lineHeight":20,"weight":600,"tracking":0.1},"bodyLarge":{"size":16,"lineHeight":24,"weight":400,"tracking":0.15},"bodyMedium":{"size":14,"lineHeight":20,"weight":400,"tracking":0.25},"bodySmall":{"size":12,"lineHeight":16,"weight":400,"tracking":0.4},"labelLarge":{"size":14,"lineHeight":20,"weight":600,"tracking":0.1},"labelMedium":{"size":12,"lineHeight":16,"weight":600,"tracking":0.5},"labelSmall":{"size":11,"lineHeight":16,"weight":600,"tracking":0.5}},"space":{"space2":2,"space4":4,"space6":6,"space8":8,"space10":10,"space12":12,"space16":16,"space20":20,"space24":24,"space32":32,"space48":48,"space64":64},"radius":{"small":10,"medium":14,"large":20,"dialog":28,"pill":999},"size":{"cardPadding":16,"cardMarginVertical":6,"avatar":44,"avatarLarge":56,"emptyStatePlate":72,"emptyStateIcon":34,"icon":24,"metadataIcon":16,"minimumTapTarget":48,"navigationBarMinHeight":68,"readingMaxWidth":640,"collectionMaxWidth":840,"dialogMaxWidth":560},"motion":{"feedback":120,"stateChange":180,"transition":240,"curve":"easeOutCubic","reducedMotion":0},"state":{"hoverOpacity":0.08,"focusOpacity":0.1,"pressedOpacity":0.1,"disabledContentOpacity":0.38,"disabledContainerOpacity":0.12,"scrimOpacity":0.32}}</script>
+  <script>
+    const tokens = JSON.parse(document.getElementById('design-tokens').textContent);
+    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+    let themeChoice = 'system';
+    function applyTheme() {
+      const theme = themeChoice === 'system' ? (systemTheme.matches ? 'dark' : 'light') : themeChoice;
+      const root = document.documentElement;
+      root.dataset.theme = theme;
+      root.style.colorScheme = theme;
+      for (const [name, value] of Object.entries(tokens.color[theme])) root.style.setProperty('--' + name, value);
+      for (const [name, tone] of Object.entries(tokens.tone[theme])) {
+        root.style.setProperty('--tone-' + name + '-container', tone.container);
+        root.style.setProperty('--tone-' + name + '-onContainer', tone.onContainer);
+      }
+      document.querySelectorAll('[data-swatch]').forEach(swatch => {
+        const role = swatch.dataset.swatch;
+        swatch.querySelector('code').textContent = tokens.color[theme][role];
+      });
+    }
+    applyTheme();
+    systemTheme.addEventListener('change', applyTheme);
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to design guide</a>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6M8 12h12"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+      <symbol id="i-weaves" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="2"/><rect x="4" y="14" width="16" height="6" rx="2"/></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M3 4v6h6m3-3v5l3 2"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8v8m6-8v8"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L10 19Z"/></symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24"><path d="M4 8v12h16V8M9 12h6"/><rect x="3" y="3" width="18" height="5" rx="1"/></symbol>
+    </defs>
+  </svg>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M12 6v28M20 6v28M28 6v28M6 12h28M6 20h28M6 28h28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M12 16v8M28 8v8M20 24v8" stroke="var(--surface)" stroke-width="5"/><path d="M12 16v8M28 8v8M20 24v8" stroke="currentColor" stroke-width="2.5"/></svg>
+        Lesson Loom <span class="muted small">/ Design system</span>
+      </div>
+      <div class="header-tools">
+        <a href="README.md">Agent reference ↗</a>
+        <label class="theme-label" for="theme">Theme
+          <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <div class="hero">
+      <div>
+        <p class="eyebrow">Quiet Practice / Design direction 01</p>
+        <h1>Small lessons.<br><em>Woven into life.</em></h1>
+        <p class="intro">A quiet place to practice what matters, notice what happens, and return with a little more understanding.</p>
+        <div class="hero-links"><a href="#screens">Explore the screens ↓</a><a href="#foundations">Foundations ↓</a><a href="#components">Components ↓</a></div>
+      </div>
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 400 400" fill="none">
+          <circle cx="200" cy="185" r="145" fill="var(--secondaryContainer)"/>
+          <g stroke="var(--primary)" stroke-width="13" stroke-linecap="round">
+            <path d="M116 70v230M158 54v263M200 45v280M242 54v263M284 70v230"/>
+          </g>
+          <g stroke="var(--surfaceContainerLow)" stroke-width="23" stroke-linecap="round"><path d="M78 113h244M62 155h276M62 197h276M78 239h244M102 281h196"/></g>
+          <g stroke="var(--tertiary)" stroke-width="13" stroke-linecap="round"><path d="M78 113h244M62 155h276M62 197h276M78 239h244M102 281h196"/></g>
+          <g stroke="var(--surfaceContainerLow)" stroke-width="23"><path d="M116 98v30m0 54v30m0 54v30M158 140v30m0 54v30M200 98v30m0 54v30m0 54v30M242 140v30m0 54v30M284 98v30m0 54v30m0 54v30"/></g>
+          <g stroke="var(--primary)" stroke-width="13"><path d="M116 94v38m0 46v38m0 46v38M158 136v38m0 46v38M200 94v38m0 46v38m0 46v38M242 136v38m0 46v38M284 94v38m0 46v38m0 46v38"/></g>
+        </svg>
+        <span class="art-caption">Practice · Notice · Reflect</span>
+      </div>
+    </div>
+    <div class="principles">
+      <article><span class="number">01</span><div><h4>Practice over performance</h4><p>A useful next step. Not another score.</p></div></article>
+      <article><span class="number">02</span><div><h4>Reflection without judgment</h4><p>Room for what happened, as it happened.</p></div></article>
+      <article><span class="number">03</span><div><h4>Personal by default</h4><p>Your reflections stay on your device.</p></div></article>
+    </div>
+    <section id="screens" class="section">
+      <div class="section-heading"><div><p class="eyebrow">01 / In context</p><h2>Less noise. More room to think.</h2></div><p>Target screen compositions with fictional content. Static specimens—not screenshots or functioning app controls.</p></div>
+      <div class="screen-grid">
+        <article class="screen-stage">
+          <div class="stage-label"><strong>The daily practice</strong><span>Today / populated</span></div>
+          <div class="screen">
+            <div class="appbar"><span></span><h3>Today</h3><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></div>
+            <div class="screen-body">
+              <p class="date">Wednesday, October 14</p>
+              <div class="card">
+                <div class="card-top"><span class="avatar"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span><div><h4>Thoughtful communication</h4><p class="small muted">Active · 2 Threads</p></div></div>
+                <h4 class="practice-title">Acknowledge the feeling</h4>
+                <p class="practice-instruction">Name the feeling you observe before offering advice.</p>
+                <div class="meta-row"><span class="chip time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>08:00</span><span class="chip time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>20:00</span></div>
+                <div class="question-block"><span class="chip" data-tone="unanswered"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Unanswered</span><p class="practice-instruction">When did you make space for someone's feelings today?</p><span class="text-action">Write a response →</span></div>
+              </div>
+              <div class="card"><h4 class="practice-title">Pause before responding</h4><p class="practice-instruction">Take one breath. Let the other person finish.</p><div class="meta-row"><span class="chip time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>12:30</span></div></div>
+            </div>
+            <div class="nav-demo" aria-label="Navigation appearance specimen"><div class="nav-item selected"><span><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></span>Today</div><div class="nav-item"><span><svg class="icon" aria-hidden="true"><use href="#i-weaves"/></svg></span>Weaves</div><div class="nav-item"><span><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg></span>History</div></div>
+          </div>
+          <p class="screen-note">The practice leads. Times support it. Questions are available all day, not unlocked by a reminder.</p>
+        </article>
+        <article class="screen-stage">
+          <div class="stage-label"><strong>A moment of reflection</strong><span>History / question detail</span></div>
+          <div class="screen">
+            <div class="appbar"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><h3>Reflection</h3><span></span></div>
+            <div class="screen-body">
+              <div class="context"><p class="small muted">Thoughtful communication</p><h4>Acknowledge the feeling</h4><p class="body-medium muted">Name the feeling you observe before offering advice.</p><p class="date">Tuesday, October 13</p></div>
+              <div class="card question-card"><p>When did you make space for someone's feelings today?</p></div>
+              <p class="field-label">Your response</p>
+              <div class="response-example">When Sam was frustrated after school, I paused before suggesting a solution. I said, “That sounds disappointing.” We talked for a little longer.</div>
+              <p class="help">Stored on this device. Not included when sharing a Weave.</p>
+              <div class="button-row"><span class="button">Save response</span></div>
+            </div>
+          </div>
+          <p class="screen-note">Keep the question and its original context close. No word count goals, ratings, or pressure to write more.</p>
+        </article>
+      </div>
+    </section>
+    <section id="foundations" class="section">
+      <div class="section-heading"><div><p class="eyebrow">02 / Color</p><h2>Paper, ink, and a thread of teal.</h2></div><p>Warm neutrals carry the content. Teal marks action. Change the theme above to inspect the paired dark palette.</p></div>
+      <div class="color-grid">
+        <div class="swatch" data-swatch="surface"><div class="swatch-color" style="background:var(--surface);color:var(--onSurface)">Aa</div><strong>Paper</strong><code></code></div>
+        <div class="swatch" data-swatch="onSurface"><div class="swatch-color" style="background:var(--onSurface);color:var(--surface)">Aa</div><strong>Ink</strong><code></code></div>
+        <div class="swatch" data-swatch="primary"><div class="swatch-color" style="background:var(--primary);color:var(--onPrimary)">Aa</div><strong>Loom teal</strong><code></code></div>
+        <div class="swatch" data-swatch="primaryContainer"><div class="swatch-color" style="background:var(--primaryContainer);color:var(--onPrimaryContainer)">Aa</div><strong>Soft teal</strong><code></code></div>
+        <div class="swatch" data-swatch="secondaryContainer"><div class="swatch-color" style="background:var(--secondaryContainer);color:var(--onSecondaryContainer)">Aa</div><strong>Olive leaf</strong><code></code></div>
+        <div class="swatch" data-swatch="tertiaryContainer"><div class="swatch-color" style="background:var(--tertiaryContainer);color:var(--onTertiaryContainer)">Aa</div><strong>Warm oat</strong><code></code></div>
+      </div>
+      <p class="token-note">Use semantic roles, not these poetic names, in code. Exact mappings and full error/status palettes live in <a href="tokens.json">tokens.json</a>.</p>
+    </section>
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">03 / Type & rhythm</p><h2>Clear words. Comfortable space.</h2></div><p>Platform sans-serif in the app. Familiar Material roles, generous line height, and a compact shared spacing scale.</p></div>
+      <div class="type-layout">
+        <div>
+          <div class="type-specimen"><p class="type-hero">Make room for a lesson.</p><code>headlineSmall · 24 / 30 · 700</code></div>
+          <div class="type-specimen"><p style="font-size:22px;line-height:28px;font-weight:600">Thoughtful communication</p><code>titleLarge · 22 / 28 · 600</code></div>
+          <div class="type-specimen"><p style="font-size:16px;line-height:24px">Listen first. Name the feeling you notice before offering advice.</p><code>bodyLarge · 16 / 24 · 400</code></div>
+          <div class="type-specimen"><p class="body-medium">A small practice to return to in everyday conversations.</p><code>bodyMedium · 14 / 20 · 400</code></div>
+        </div>
+        <div><h4>A consistent rhythm</h4><p class="body-medium muted" style="margin-top:8px">16 inside a card. 12 between cards. 24 between ideas.</p><div class="spacing-bars"><div class="spacing-row"><span>4</span><i style="--n:4"></i></div><div class="spacing-row"><span>8</span><i style="--n:8"></i></div><div class="spacing-row"><span>12</span><i style="--n:12"></i></div><div class="spacing-row"><span>16</span><i style="--n:16"></i></div><div class="spacing-row"><span>24</span><i style="--n:24"></i></div><div class="spacing-row"><span>32</span><i style="--n:32"></i></div></div><p class="small muted">Spacing bars shown at 4× for comparison.</p><div class="radius-row"><div class="radius-sample" style="border-radius:10px">10</div><div class="radius-sample" style="border-radius:14px">14</div><div class="radius-sample" style="border-radius:20px">20</div><div class="radius-sample" style="border-radius:28px">28</div></div><p class="help">Small elements / fields / cards / dialogs</p></div>
+      </div>
+    </section>
+    <section id="components" class="section">
+      <div class="section-heading"><div><p class="eyebrow">04 / Components</p><h2>Familiar pieces, thoughtfully composed.</h2></div><p>Build on the existing Loom widgets. These specimens show the target language, not a second component library.</p></div>
+      <div class="component-grid">
+        <article class="component-panel"><h3>One clear next action</h3><p>Filled for the main decision. Outlined for an alternative. Destructive actions say exactly what will happen.</p><div class="button-row"><span class="button">Create a Weave</span><span class="button outlined">Import a Weave</span></div><div class="button-row"><span class="button quiet">Cancel</span><span class="button destructive">Delete Weave</span></div><p class="help">Static appearance samples · minimum 48-pixel targets in the app</p></article>
+        <article class="component-panel"><h3>State, without judgment</h3><p>Lifecycle and response states are separate concepts. Labels carry meaning; color supports them.</p><div class="status-list"><span class="chip" data-tone="draft"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg>Draft</span><span class="chip" data-tone="active"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Active</span><span class="chip" data-tone="paused"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Paused</span><span class="chip" data-tone="finished"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Finished</span><span class="chip" data-tone="archived"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archived</span></div><div class="status-list"><span class="chip" data-tone="answered"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Answered</span><span class="chip" data-tone="unanswered"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>Unanswered</span></div></article>
+        <article class="component-panel"><h3>Space to write</h3><p>Try the field, keyboard focus, and disabled action. This demo does not save or transmit anything.</p><form class="demo-form" id="demo-form"><label class="field-label" for="response">Your response</label><textarea id="response" aria-describedby="demo-help" placeholder="What did you notice?" autocomplete="off"></textarea><p class="help" id="demo-help">Fictional content only. Text disappears when this page is closed or refreshed.</p><div class="button-row"><button class="button" id="demo-submit" type="submit" disabled>Preview feedback</button><button class="button quiet" id="demo-clear" type="button">Clear</button></div><p class="feedback" id="feedback" role="status" aria-live="polite">Enter sample text to enable the action.</p></form></article>
+        <article class="component-panel"><div class="empty-example"><div class="empty-plate"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></div><h3>Nothing is scheduled today</h3><p>Your practices will appear here on their scheduled days.</p></div><p>An empty day needs no warning badge or extra task. Leave the user with clarity, not a sense of debt.</p></article>
+      </div>
+    </section>
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">05 / The character of the product</p><h2>Inviting, never insistent.</h2></div><p>A design decision is only right if it supports private, flexible, nonjudgmental practice.</p></div>
+      <div class="rules"><div class="rule"><h3>Make space for</h3><ul><li>Full instructions and thoughtful, open-ended questions.</li><li>Clear actions, honest feedback, and reversible decisions.</li><li>Large text, accessible contrast, and quiet dark surfaces.</li><li>Different routines and unanswered questions.</li></ul></div><div class="rule"><h3>Leave out</h3><ul><li>Streaks, scores, confetti, and “falling behind.”</li><li>Glowing gradients, heavy shadows, and noisy dashboards.</li><li>Cloud, encryption, or backup promises the app cannot keep.</li><li>New textile metaphors that make ordinary actions harder to understand.</li></ul></div></div>
+    </section>
+  </main>
+  <footer class="wrap"><div><strong>Lesson Loom · Quiet Practice</strong><p>Target design reference v1 · Not an implementation or accessibility audit.</p></div><div><a href="README.md">Read the specification ↗</a> &nbsp; <a href="tokens.json">Design tokens ↗</a></div></footer>
+  <noscript><p class="wrap">Enable JavaScript to render the token palette and theme controls. The full specification is available in README.md.</p></noscript>
+  <script>
+    document.querySelectorAll('[data-tone]').forEach(chip => {
+      chip.style.background = 'var(--tone-' + chip.dataset.tone + '-container)';
+      chip.style.color = 'var(--tone-' + chip.dataset.tone + '-onContainer)';
+    });
+    document.getElementById('theme').addEventListener('change', event => { themeChoice = event.target.value; applyTheme(); });
+    applyTheme();
+    const response = document.getElementById('response');
+    const submit = document.getElementById('demo-submit');
+    const feedback = document.getElementById('feedback');
+    response.addEventListener('input', () => {
+      submit.disabled = !response.value.trim();
+      feedback.textContent = submit.disabled ? 'Enter sample text to enable the action.' : 'Sample text entered. Nothing has been saved.';
+    });
+    document.getElementById('demo-form').addEventListener('submit', event => {
+      event.preventDefault();
+      feedback.textContent = 'In the app, show “Response saved” only after saving succeeds. This preview has not saved your text.';
+    });
+    document.getElementById('demo-clear').addEventListener('click', () => {
+      response.value = '';
+      submit.disabled = true;
+      feedback.textContent = 'Sample cleared. Enter sample text to enable the action.';
+      response.focus();
+    });
+  </script>
+</body>
+</html>

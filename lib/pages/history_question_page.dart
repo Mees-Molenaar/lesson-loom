@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
 import '../services/weave_store.dart';
+import '../theme/loom_tokens.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_dialog.dart';
 
 /// Detail page for one past question inside a thread's occurrence.
 ///
@@ -79,8 +82,9 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
   Future<void> _confirmReplacement(String newText) {
     return showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Replace existing response?'),
+      builder: (dialogContext) => LoomDialog(
+        icon: Icons.edit_outlined,
+        title: 'Replace existing response?',
         content: Text(_currentResponse ?? ''),
         actions: [
           TextButton(
@@ -106,8 +110,9 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
     FocusScope.of(context).unfocus();
     return showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete response?'),
+      builder: (dialogContext) => LoomDialog(
+        icon: Icons.delete_outline,
+        title: 'Delete response?',
         content: const Text('This action cannot be undone.'),
         actions: [
           TextButton(
@@ -130,6 +135,8 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Thread occurrence'),
@@ -143,32 +150,60 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Loom.space16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.row.threadTitle),
-            const SizedBox(height: 8),
+            // The question's original context stays close to it: the weave,
+            // the thread, its instruction, and the occurrence date.
+            Text(
+              widget.row.weaveTitle,
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Loom.space8),
+            Text(
+              widget.row.threadTitle,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: Loom.space8),
             Text(
               widget.row.instruction,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(MaterialLocalizations.of(context).formatFullDate(_date)),
-            const SizedBox(height: 16),
-            Text(widget.question.text),
-            const SizedBox(height: 8),
+            const SizedBox(height: Loom.space8),
+            Text(
+              MaterialLocalizations.of(context).formatFullDate(_date),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Loom.space16),
+            LoomCard(
+              margin: EdgeInsets.zero,
+              padding: const EdgeInsets.all(Loom.space12),
+              child: Text(widget.question.text, style: textTheme.bodyLarge),
+            ),
+            const SizedBox(height: Loom.space16),
             TextField(
               key: ValueKey('response-field-${widget.question.id}'),
               controller: _controller,
               focusNode: _focusNode,
-              decoration: const InputDecoration(
-                labelText: 'Your response',
-                border: OutlineInputBorder(),
-              ),
+              minLines: 2,
               maxLines: null,
+              style: textTheme.bodyLarge,
+              decoration: InputDecoration(
+                labelText: 'Your response',
+                filled: true,
+                fillColor: scheme.surfaceContainerLowest,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Loom.space16),
             FilledButton(
               key: const ValueKey('save-response-button'),
               onPressed: _saveResponse,

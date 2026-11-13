@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import '../models/weave.dart';
 import '../prompts/import_prompt.dart';
 import '../services/weave_store.dart';
+import '../theme/loom_status.dart';
+import '../theme/loom_tokens.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_dialog.dart';
 
 /// Page that reads a `lesson-loom` import document from a text field, shows a
 /// review of the parsed weave, and saves it as a draft on confirmation.
@@ -64,8 +68,9 @@ class _ImportPageState extends State<ImportPage> {
   void _showInstructions() {
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Generate this with an LLM'),
+      builder: (dialogContext) => LoomDialog(
+        icon: Icons.auto_awesome,
+        title: 'Generate this with an LLM',
         content: SizedBox(
           width: 360,
           child: SingleChildScrollView(
@@ -120,13 +125,20 @@ class _ImportPageState extends State<ImportPage> {
   }
 
   Widget _inputView() {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Loom.space16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Paste a Lesson Loom import document (JSON).'),
-          const SizedBox(height: 12),
+          Text(
+            'Paste a Lesson Loom import document (JSON).',
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: Loom.space12),
           // Flexible keeps the field within the body even when the keyboard
           // is up: long documents wrap up to maxLines, and beyond the
           // available height the field scrolls instead of overflowing.
@@ -135,16 +147,24 @@ class _ImportPageState extends State<ImportPage> {
               key: const ValueKey('import-json-field'),
               controller: _controller,
               maxLines: 12,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
               decoration: const InputDecoration(
-                border: OutlineInputBorder(),
                 hintText: '{ "format": "lesson-loom", "version": 1, ... }',
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: Loom.space12),
           if (_problem != null) ...[
-            Text(_problem!, style: TextStyle(color: Colors.red.shade700)),
-            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.error_outline, size: 16, color: scheme.error),
+                const SizedBox(width: Loom.space4),
+                Expanded(
+                  child: Text(_problem!, style: TextStyle(color: scheme.error)),
+                ),
+              ],
+            ),
+            const SizedBox(height: Loom.space12),
           ],
           FilledButton(
             key: const ValueKey('review-import-button'),
@@ -157,29 +177,59 @@ class _ImportPageState extends State<ImportPage> {
   }
 
   Widget _reviewView(Weave weave) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(Loom.space16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             'Importing a weave titled:',
-            style: Theme.of(context).textTheme.labelLarge,
+            style: textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(weave.title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
+          const SizedBox(height: Loom.space4),
+          Text(
+            weave.title,
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: Loom.space16),
           Text(
             '${weave.threads.length} thread(s):',
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-          const SizedBox(height: 8),
-          for (final thread in weave.threads)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(thread.title),
+            style: textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
-          const SizedBox(height: 16),
+          ),
+          const SizedBox(height: Loom.space8),
+          LoomCard(
+            margin: EdgeInsets.zero,
+            padding: const EdgeInsets.symmetric(vertical: Loom.space4),
+            child: Column(
+              children: [
+                for (final thread in weave.threads)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: Loom.space16,
+                      vertical: Loom.space10,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          size: 20,
+                          color: WeaveStatus.active.tone(scheme).color,
+                        ),
+                        const SizedBox(width: Loom.space10),
+                        Expanded(child: Text(thread.title)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Loom.space16),
           FilledButton(
             key: const ValueKey('confirm-import-button'),
             onPressed: _confirm,

@@ -2,6 +2,14 @@
 
 > Turn lessons into deliberate practice through timely reminders and thoughtful reflection.
 
+## Design reference
+
+The [Quiet Practice design system](docs/design-system/README.md) defines Lesson Loom's
+visual language, reusable components, interaction patterns, and guidance for coding agents.
+Open the [visual guide](docs/design-system/preview.html) in a browser to explore the target
+light/dark design; exact values live in [design tokens](docs/design-system/tokens.json).
+This is a target specification, not a statement that all designs are implemented.
+
 ## Status
 
 This README is the agreed product specification for the first Android version. Implementation has not started yet.

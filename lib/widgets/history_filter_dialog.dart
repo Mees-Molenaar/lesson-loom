@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
+import '../theme/loom_tokens.dart';
+import 'loom/loom_dialog.dart';
 
 /// An applied History filter.
 ///
@@ -104,8 +106,9 @@ class _HistoryFilterDialogState extends State<_HistoryFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Filter history'),
+    return LoomDialog(
+      icon: Icons.filter_list,
+      title: 'Filter history',
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -124,11 +127,18 @@ class _HistoryFilterDialogState extends State<_HistoryFilterDialog> {
                 // scrolls.
                 if (option.weave.id == _selectedWeaveId)
                   for (final thread in option.threads)
-                    CheckboxListTile(
-                      key: ValueKey('history-thread-filter-${thread.id}'),
-                      value: thread.id == _selectedThreadId,
-                      title: Text(thread.title),
-                      onChanged: (_) => _selectThread(thread.id),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: Loom.space24,
+                        right: Loom.space24,
+                      ),
+                      child: CheckboxListTile(
+                        key: ValueKey('history-thread-filter-${thread.id}'),
+                        value: thread.id == _selectedThreadId,
+                        title: Text(thread.title),
+                        dense: true,
+                        onChanged: (_) => _selectThread(thread.id),
+                      ),
                     ),
               ],
             ],
@@ -140,7 +150,7 @@ class _HistoryFilterDialogState extends State<_HistoryFilterDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        TextButton(
+        FilledButton(
           key: const ValueKey('apply-history-filters'),
           onPressed: () => Navigator.of(context).pop(
             HistoryFilter(

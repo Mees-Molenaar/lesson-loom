@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/loom/loom_dialog.dart';
+
 /// AppBar action offering the two ways to add a weave.
 ///
 /// Renders an [IconButton] with the tooltip 'Add Weave' that opens a dialog
@@ -25,14 +27,16 @@ class AddWeaveMenu extends StatelessWidget {
       onPressed: () {
         showDialog<void>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Add a Weave'),
+          builder: (dialogContext) => LoomDialog(
+            icon: Icons.add,
+            title: 'Add a Weave',
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
                   leading: const Icon(Icons.add_circle_outline),
                   title: const Text('Create a Weave'),
+                  subtitle: const Text('Start from a blank draft'),
                   onTap: () {
                     Navigator.of(dialogContext).pop();
                     onCreate();
@@ -41,6 +45,7 @@ class AddWeaveMenu extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.file_upload_outlined),
                   title: const Text('Import a Weave'),
+                  subtitle: const Text('Paste a lesson-loom document'),
                   onTap: () {
                     Navigator.of(dialogContext).pop();
                     onImport();

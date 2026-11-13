@@ -42,11 +42,24 @@ void warnAboutOverlappingReminders(
   final titles = overlappingReminderTitles(store, weave);
   if (titles.isEmpty || !context.mounted) return;
   final quoted = titles.map((title) => '"$title"').join(' and ');
+  final scheme = Theme.of(context).colorScheme;
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text(
-        'Heads up: reminders will also come from $quoted at the same '
-        'time. You will get a notification from each.',
+      content: Row(
+        children: [
+          Icon(
+            Icons.notifications_active,
+            size: 18,
+            color: scheme.onInverseSurface,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Heads up: reminders will also come from $quoted at the same '
+              'time. You will get a notification from each.',
+            ),
+          ),
+        ],
       ),
     ),
   );

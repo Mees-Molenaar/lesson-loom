@@ -1,5 +1,16 @@
 # Agent instructions
 
+## Design system
+
+Before creating or changing UI, read [the Lesson Loom design system](docs/design-system/README.md).
+It defines the app's visual direction, component contracts, voice, accessibility targets,
+and current-to-target adoption guidance. Use [tokens.json](docs/design-system/tokens.json)
+for exact target values and [preview.html](docs/design-system/preview.html) for visual examples.
+The preview is a design reference, not a claim that those screens are implemented.
+Reuse `lib/theme/` and `lib/widgets/loom/`; do not introduce page-local palettes or a parallel UI kit.
+Product behavior remains defined by the root README. Preserve the app's private,
+nonjudgmental character: no streaks, scores, or punitive unanswered-question states.
+
 ## Required Dart checks
 
 After changing Dart code, always format all application and test sources and run the analyzer before finishing:

@@ -2,7 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
 import '../services/weave_store.dart';
+import '../theme/loom_status.dart';
+import '../theme/loom_tokens.dart';
 import '../widgets/history_filter_dialog.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_empty_state.dart';
+import '../widgets/loom/loom_section_header.dart';
+import '../widgets/loom/loom_status_chip.dart';
 import 'history_question_page.dart';
 
 /// The History destination: past question occurrences and their reflections.
@@ -60,24 +66,23 @@ class _HistoryPageState extends State<HistoryPage> {
     // laid out eagerly inside a scroll view instead of a lazy ListView.
     final content = visibleRows.isEmpty
         ? Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  'No history matches these filters',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
+            child: LoomEmptyState(
+              icon: Icons.filter_list_off,
+              title: 'No history matches these filters',
             ),
           )
         : Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(Loom.space16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (final group in groups.entries)
-                    _dateSection(group.key, group.value),
+                  for (var index = 0; index < groups.entries.length; index++)
+                    _dateSection(
+                      groups.entries.elementAt(index).key,
+                      groups.entries.elementAt(index).value,
+                      isFirst: index == 0,
+                    ),
                 ],
               ),
             ),
@@ -123,13 +128,25 @@ class _HistoryPageState extends State<HistoryPage> {
 
   /// One section for a single day: the formatted date header, each weave
   /// occurring that day, and one card per historical question.
-  Widget _dateSection(String date, List<ThreadOccurrence> rows) {
+  Widget _dateSection(
+    String date,
+    List<ThreadOccurrence> rows, {
+    required bool isFirst,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final children = <Widget>[
-      Text(
-        MaterialLocalizations.of(context).formatFullDate(dateFromKey(date)),
-        style: Theme.of(context).textTheme.titleMedium,
+      LoomSectionHeader(
+        label: MaterialLocalizations.of(context)
+            .formatFullDate(dateFromKey(date)),
+        count: rows.length,
+        padding: EdgeInsets.fromLTRB(
+          0,
+          isFirst ? 4 : Loom.sectionTopGap,
+          0,
+          Loom.space8,
+        ),
       ),
-      const SizedBox(height: 8),
     ];
     // The store orders weaves within a day by creation order; present
     // them newest first so the most recently added weave and its open
@@ -142,24 +159,31 @@ class _HistoryPageState extends State<HistoryPage> {
       final weaveRows = weavesById[weaveId]!;
       children.add(
         Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          padding: const EdgeInsets.only(top: Loom.space8),
           child: Text(
             weaveRows.first.weaveTitle,
-            style: Theme.of(context).textTheme.titleSmall,
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ),
       );
       for (final row in weaveRows) {
         children.add(
           Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(top: Loom.space8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(row.threadTitle),
+                Text(
+                  row.threadTitle,
+                  style: textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 Text(
                   row.instruction,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -181,11 +205,13 @@ class _HistoryPageState extends State<HistoryPage> {
   ///
   /// The tap opens the question's occurrence detail page.
   Widget _questionCard(ThreadOccurrence row, QuestionOccurrence question) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final response = widget.store.getResponse(
       dateFromKey(row.date),
       question.id,
     );
-    return InkWell(
+    return LoomCard(
       onTap: () {
         Navigator.of(context)
             .push(
@@ -203,51 +229,44 @@ class _HistoryPageState extends State<HistoryPage> {
               if (mounted) setState(() {});
             });
       },
-      child: Card(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(question.text),
-              const SizedBox(height: 8),
-              if (response != null) ...[
-                Text('Answered', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 4),
-                Text(response),
-              ] else
-                Text(
-                  'Unanswered',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            question.text,
+            style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
           ),
-        ),
+          const SizedBox(height: Loom.space8),
+          LoomToneChip(
+            tone: response == null
+                ? unansweredTone(scheme)
+                : answeredTone(scheme),
+            icon: response == null ? unansweredIcon : answeredIcon,
+            label: response == null ? 'Unanswered' : 'Answered',
+          ),
+          if (response != null) ...[
+            const SizedBox(height: Loom.space8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(Loom.space12),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(Loom.radiusMedium),
+              ),
+              child: Text(response, style: textTheme.bodyMedium),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   /// Shown when no past occurrences exist yet.
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No history yet',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Past questions and reflections will appear here.',
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
+    return LoomEmptyState(
+      icon: Icons.history,
+      title: 'No history yet',
+      message: 'Past questions and reflections will appear here.',
     );
   }
 }

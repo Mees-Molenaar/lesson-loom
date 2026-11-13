@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_shell.dart';
+import 'theme/loom_theme.dart';
+import 'widgets/loom/loom_splash.dart';
 import 'services/notification/notification_registry.dart';
 import 'services/notification/notification_scheduler.dart';
 import 'services/notification/notification_service.dart';
@@ -99,12 +101,11 @@ class _LessonLoomAppState extends State<LessonLoomApp>
     return MaterialApp(
       title: 'Lesson Loom',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-      ),
+      theme: LoomTheme.light(),
+      darkTheme: LoomTheme.dark(),
+      themeMode: ThemeMode.system,
       home: store == null
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          ? const LoomSplash()
           : AppShell(store: store, tapController: _tapController),
     );
   }

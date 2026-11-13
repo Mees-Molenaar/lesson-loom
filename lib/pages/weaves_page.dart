@@ -6,26 +6,16 @@ import '../models/weave.dart';
 import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
 import '../services/weave_store.dart';
+import '../theme/loom_tokens.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_dialog.dart';
+import '../widgets/loom/loom_empty_state.dart';
+import '../widgets/loom/loom_section_header.dart';
+import '../widgets/loom/loom_status_chip.dart';
 import 'archived_weaves_page.dart';
 import 'create_weave_page.dart';
 import 'import_page.dart';
 import 'weave_detail_page.dart';
-
-/// The display name of a [WeaveStatus].
-String weaveStatusLabel(WeaveStatus status) {
-  switch (status) {
-    case WeaveStatus.draft:
-      return 'Draft';
-    case WeaveStatus.active:
-      return 'Active';
-    case WeaveStatus.paused:
-      return 'Paused';
-    case WeaveStatus.finished:
-      return 'Finished';
-    case WeaveStatus.archived:
-      return 'Archived';
-  }
-}
 
 /// The Weaves destination: the regular (non-archived) weaves, grouped into
 /// lifecycle sections — Active, Draft, Paused, Finished — in that order.
@@ -71,15 +61,14 @@ class _WeavesPageState extends State<WeavesPage> {
   /// Keeps the list's scroll position under control.
   final ScrollController _listScrollController = ScrollController();
 
-  /// Fingerprint of the weave data this state instance has already brought
-  /// the newest card into view for.
+  /// The ids of the weaves this state instance has already accounted for.
   ///
-  /// The store carries no change stream, so the page detects changes itself:
-  /// a freshly created state (the store's initial load for this state, which
-  /// also covers navigation back to this destination) and every later data
-  /// change scroll the newest weave into view; plain rebuilds with unchanged
-  /// data never scroll.
-  String? _newestCardShownFor;
+  /// The store carries no change stream, so the page detects additions
+  /// itself. Only a weave that has not been seen before (created or imported
+  /// while this destination is open) is scrolled into view; the initial load
+  /// of pre-existing weaves and later status changes (start, pause, archive)
+  /// never scroll, so the cards above the newest stay reachable.
+  Set<String>? _seenWeaveIds;
 
   @override
   void dispose() {
@@ -154,8 +143,9 @@ class _WeavesPageState extends State<WeavesPage> {
   Future<bool> _confirmDelete(Weave weave) async {
     final result = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Delete Weave'),
+      builder: (_) => LoomDialog(
+        icon: Icons.delete_outline,
+        title: 'Delete Weave',
         content: Text('Delete "${weave.title}"? This cannot be undone.'),
         actions: [
           TextButton(
@@ -224,8 +214,9 @@ class _WeavesPageState extends State<WeavesPage> {
     ).convert({'format': 'lesson-loom', 'version': 1, 'weave': weave.toJson()});
     return showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Export'),
+      builder: (_) => LoomDialog(
+        icon: Icons.file_copy,
+        title: 'Export',
         content: SizedBox(
           width: double.maxFinite,
           child: SelectableText(
@@ -257,8 +248,9 @@ class _WeavesPageState extends State<WeavesPage> {
     }
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Archive Weave'),
+      builder: (_) => LoomDialog(
+        icon: Icons.archive_outlined,
+        title: 'Archive Weave',
         content: Text(
           'Archive "${weave.title}"? Its historical entries remain in History.',
         ),
@@ -293,114 +285,105 @@ class _WeavesPageState extends State<WeavesPage> {
     warnAboutOverlappingReminders(widget.store, context, weave.id);
   }
 
-  /// A compact card row: the title, the description (when present), and one
-  /// meta line with the status, thread count, and start state. Keeping each
-  /// card to two or three short lines lets every card's action button stay on
-  /// screen on a phone even when many weaves are listed.
+  /// A compact card: a status avatar, the title, the description (when
+  /// present), and one meta line with the status, thread count, and start
+  /// state. Keeping each card to a few short lines lets every card's action
+  /// button stay on screen on a phone even when many weaves are listed.
   Widget _weaveCard(Weave weave) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final description = weave.description;
     final threadCount = weave.threads.length;
-    final textTheme = Theme.of(context).textTheme;
-    return Card(
+    return LoomCard(
       // Stable identity so the newest card can be located for scrolling.
       key: ValueKey<String>(weave.id),
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _openDetail(weave),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      margin: const EdgeInsets.symmetric(vertical: Loom.space4),
+      padding: const EdgeInsets.all(Loom.space8),
+      onTap: () => _openDetail(weave),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LoomStatusAvatar(status: weave.status, size: Loom.avatarListSize),
+          const SizedBox(width: Loom.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  weave.title,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (description != null && description.isNotEmpty) ...[
+                  const SizedBox(height: Loom.space2),
+                  Text(
+                    description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: Loom.space4),
+                Wrap(
+                  spacing: Loom.space8,
+                  runSpacing: Loom.space2,
                   children: [
+                    LoomStatusChip(status: weave.status),
                     Text(
-                      weave.title,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      threadCount == 1 ? '1 Thread' : '$threadCount Threads',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    if (description != null && description.isNotEmpty) ...[
-                      const SizedBox(height: 1),
-                      Text(description, style: textTheme.bodySmall),
-                    ],
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          weaveStatusLabel(weave.status),
-                          style: textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          threadCount == 1
-                              ? '1 Thread'
-                              : '$threadCount Threads',
-                          style: textTheme.bodySmall,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          weave.isStarted
-                              ? 'Started ${_formatStartDate(weave.startDate!)}'
-                              : 'Not started',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
+                    Text(
+                      weave.isStarted
+                          ? 'Started ${Loom.shortDate(weave.startDate!)}'
+                          : 'Not started',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              Builder(
-                builder: (buttonContext) => Tooltip(
-                  message: 'More actions',
-                  child: IconButton(
-                    icon: const Icon(Icons.more_horiz),
-                    onPressed: () => _showCardActions(weave, buttonContext),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Builder(
+            builder: (buttonContext) => Tooltip(
+              message: 'More actions',
+              child: IconButton(
+                icon: const Icon(Icons.more_horiz),
+                onPressed: () => _showCardActions(weave, buttonContext),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  /// Fingerprint of the weave data: every field a card renders, in store
-  /// (import) order, so any change to the list or to a card's content is
-  /// detected.
-  String _weaveDataFingerprint(List<Weave> weaves) => weaves
-      .map((weave) {
-        final startDate = weave.startDate;
-        return [
-          weave.id,
-          weave.status.name,
-          startDate == null ? '-' : dateKey(startDate),
-          weave.title,
-          weave.description ?? '',
-          weave.threads.length,
-        ].join('|');
-      })
-      .join('\n');
-
-  /// Scrolls the newest weave's card fully into view when the weave data
-  /// differs from what this state instance has already scrolled for — the
-  /// store's initial load for a fresh state, or a later data change while
-  /// this destination is mounted. The scroll is instant (no animation) and
-  /// only ever moves the newest card to the top of the viewport; when the
-  /// list already fits, the scroll offset cannot move at all.
+  /// Brings a newly added weave's card into view.
+  ///
+  /// The store carries no change stream, so the page compares the set of weave
+  /// ids against what it has already seen. Only a weave that has not been seen
+  /// before (created or imported while this destination is open) is scrolled
+  /// into view; the initial load of pre-existing weaves and later status
+  /// changes (start, pause, archive) never scroll, so the cards above the
+  /// newest stay reachable. The scroll is instant and aligns the newest card
+  /// to the bottom of the viewport with the minimum scroll needed.
   void _bringNewestWeaveIntoViewIfDataChanged() {
     final weaves = widget.store.listWeaves();
-    final fingerprint = _weaveDataFingerprint(weaves);
-    if (fingerprint == _newestCardShownFor) return;
-    _newestCardShownFor = fingerprint;
+    final ids = weaves.map((weave) => weave.id).toSet();
+    final seen = _seenWeaveIds;
+    _seenWeaveIds = ids;
+    // First build for this state instance: the weaves are pre-existing (the
+    // store's initial load), so leave the list where it is.
+    if (seen == null) return;
+    // No new weave appeared (only status or content changed): no scroll.
+    if (ids.difference(seen).isEmpty) return;
     // The newest weave is the last one in store order (import order).
     if (weaves.isEmpty) return;
     final newestCardKey = ValueKey<String>(weaves.last.id);
@@ -411,7 +394,7 @@ class _WeavesPageState extends State<WeavesPage> {
       // The card may be absent (for example when the newest weave is
       // archived or the detail view is shown); then nothing to scroll to.
       if (card == null) return;
-      Scrollable.ensureVisible(card, alignment: 0.0, duration: Duration.zero);
+      Scrollable.ensureVisible(card, alignment: 1.0, duration: Duration.zero);
     });
   }
 
@@ -474,28 +457,37 @@ class _WeavesPageState extends State<WeavesPage> {
       ('Paused', WeaveStatus.paused),
       ('Finished', WeaveStatus.finished),
     ];
+    final visibleSections = [
+      for (final (label, status) in sections)
+        (label, weaves.where((weave) => weave.status == status).toList()),
+    ].where((section) => section.$2.isNotEmpty).toList();
     // A plain scroll view (rather than a lazy ListView) so that every
     // section and card is built even when the list is longer than the
     // viewport.
-    final textTheme = Theme.of(context).textTheme;
     return SingleChildScrollView(
       controller: _listScrollController,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+        Loom.space12,
+        0,
+        Loom.space12,
+        Loom.space16,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (label, status) in sections)
-            if (weaves.any((weave) => weave.status == status)) ...[
-              Text(
-                label,
-                style: textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+          for (var index = 0; index < visibleSections.length; index++) ...[
+            LoomSectionHeader(
+              label: visibleSections[index].$1,
+              count: visibleSections[index].$2.length,
+              padding: EdgeInsets.fromLTRB(
+                0,
+                index == 0 ? Loom.space4 : Loom.space12,
+                0,
+                Loom.space4,
               ),
-              const SizedBox(height: 2),
-              for (final weave in weaves)
-                if (weave.status == status) _weaveCard(weave),
-            ],
+            ),
+            for (final weave in visibleSections[index].$2) _weaveCard(weave),
+          ],
         ],
       ),
     );
@@ -503,61 +495,35 @@ class _WeavesPageState extends State<WeavesPage> {
 
   /// Offered when every weave is archived: the archive keeps them reachable.
   Widget _noCurrentWeavesState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No current Weaves',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Your archived Weaves are still available.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => _push(ArchivedWeavesPage(store: widget.store)),
-              child: const Text('View archived Weaves'),
-            ),
-          ],
+    return LoomEmptyState(
+      icon: Icons.archive_outlined,
+      title: 'No current Weaves',
+      message: 'Your archived Weaves are still available.',
+      children: [
+        FilledButton(
+          onPressed: () => _push(ArchivedWeavesPage(store: widget.store)),
+          child: const Text('View archived Weaves'),
         ),
-      ),
+      ],
     );
   }
 
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No Weaves yet',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Create or import a Weave to begin practicing your lessons.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => _push(CreateWeavePage(store: widget.store)),
-              child: const Text('Create a Weave'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: () => _push(ImportPage(store: widget.store)),
-              child: const Text('Import a Weave'),
-            ),
-          ],
+    return LoomEmptyState(
+      icon: Icons.grid_on,
+      title: 'No Weaves yet',
+      message: 'Create or import a Weave to begin practicing your lessons.',
+      children: [
+        FilledButton(
+          onPressed: () => _push(CreateWeavePage(store: widget.store)),
+          child: const Text('Create a Weave'),
         ),
-      ),
+        const SizedBox(height: Loom.space12),
+        OutlinedButton(
+          onPressed: () => _push(ImportPage(store: widget.store)),
+          child: const Text('Import a Weave'),
+        ),
+      ],
     );
   }
 }
@@ -601,22 +567,27 @@ class _StartWeaveDialogState extends State<_StartWeaveDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Start Weave'),
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return LoomDialog(
+      icon: Icons.play_circle_outline,
+      title: 'Start Weave',
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Start date'),
-          const SizedBox(height: 8),
+          Text(
+            'Start date',
+            style: textTheme.labelLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: Loom.space8),
           TextField(
             key: const ValueKey('start-date-field'),
             controller: _startDateController,
             keyboardType: TextInputType.datetime,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: 'yyyy-MM-dd',
-            ),
+            decoration: const InputDecoration(hintText: 'yyyy-MM-dd'),
           ),
         ],
       ),
@@ -747,45 +718,39 @@ class _EditWeavePageState extends State<_EditWeavePage> {
           children: [
             TextField(
               controller: _titleController,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'Title',
-              ),
+              decoration: const InputDecoration(labelText: 'Title'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Loom.space12),
             TextField(
               controller: _descriptionController,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: 'Description',
-              ),
+              decoration: const InputDecoration(labelText: 'Description'),
             ),
             for (final thread in widget.weave.threads) ...[
-              const SizedBox(height: 24),
-              Text(thread.title, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 8),
+              LoomSectionHeader(
+                label: thread.title,
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  Loom.space20,
+                  0,
+                  Loom.space8,
+                ),
+              ),
               TextField(
                 key: ValueKey('thread-instruction-field-${thread.id}'),
                 controller: _instructionControllers[thread.id],
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: 'Instruction',
-                ),
+                decoration: const InputDecoration(labelText: 'Instruction'),
               ),
               for (final notification in thread.notifications)
                 for (final question in notification.questions) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: Loom.space12),
                   TextField(
                     key: ValueKey('question-text-field-${question.id}'),
                     controller: _questionControllers[question.id],
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: 'Question',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Question'),
                   ),
                 ],
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: Loom.space24),
             FilledButton(
               key: const ValueKey('save-weave-button'),
               onPressed: _canSave ? _save : null,
@@ -796,24 +761,4 @@ class _EditWeavePageState extends State<_EditWeavePage> {
       ),
     );
   }
-}
-
-/// Formats [date] as a short neutral date (e.g. 'Jan 15, 2025') for the
-/// card's start-state line.
-String _formatStartDate(DateTime date) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }

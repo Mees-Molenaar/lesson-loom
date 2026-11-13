@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
 import '../services/weave_store.dart';
-import 'weaves_page.dart';
+import '../theme/loom_tokens.dart';
+import '../widgets/loom/loom_card.dart';
+import '../widgets/loom/loom_dialog.dart';
+import '../widgets/loom/loom_empty_state.dart';
+import '../widgets/loom/loom_status_chip.dart';
 
 /// The archived Weaves view, pushed from the Weaves app bar as a real route
 /// so the system back button returns to the Weaves destination.
@@ -74,8 +78,9 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
     ).convert({'format': 'lesson-loom', 'version': 1, 'weave': weave.toJson()});
     return showDialog<void>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Export'),
+      builder: (_) => LoomDialog(
+        icon: Icons.file_copy,
+        title: 'Export',
         content: SizedBox(
           width: double.maxFinite,
           child: SelectableText(
@@ -93,95 +98,82 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
     );
   }
 
-  /// A compact card row matching the [WeavesPage] card look: the title and
-  /// one meta line with the status, thread count, and start state.
+  /// A compact card row matching the [WeavesPage] card look: a status
+  /// avatar, the title, and one meta line with the status, thread count,
+  /// and start state.
   Widget _weaveCard(Weave weave) {
-    final threadCount = weave.threads.length;
+    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    weave.title,
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+    final threadCount = weave.threads.length;
+    return LoomCard(
+      key: ValueKey<String>(weave.id),
+      margin: const EdgeInsets.symmetric(vertical: Loom.space4),
+      padding: const EdgeInsets.all(Loom.space8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LoomStatusAvatar(status: weave.status, size: Loom.avatarListSize),
+          const SizedBox(width: Loom.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  weave.title,
+                  style: textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Text(
-                        weaveStatusLabel(weave.status),
-                        style: textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        threadCount == 1 ? '1 Thread' : '$threadCount Threads',
-                        style: textTheme.bodySmall,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        weave.isStarted
-                            ? 'Started ${_formatStartDate(weave.startDate!)}'
-                            : 'Not started',
-                        style: textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Builder(
-              builder: (buttonContext) => Tooltip(
-                message: 'More actions',
-                child: IconButton(
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: () => _showCardActions(weave, buttonContext),
                 ),
+                const SizedBox(height: Loom.space4),
+                Wrap(
+                  spacing: Loom.space8,
+                  runSpacing: Loom.space2,
+                  children: [
+                    LoomStatusChip(status: weave.status),
+                    Text(
+                      threadCount == 1 ? '1 Thread' : '$threadCount Threads',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      weave.isStarted
+                          ? 'Started ${Loom.shortDate(weave.startDate!)}'
+                          : 'Not started',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Builder(
+            builder: (buttonContext) => Tooltip(
+              message: 'More actions',
+              child: IconButton(
+                icon: const Icon(Icons.more_horiz),
+                onPressed: () => _showCardActions(weave, buttonContext),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'No archived Weaves',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Weaves you archive will appear here.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Back to Weaves'),
-            ),
-          ],
+    return LoomEmptyState(
+      icon: Icons.archive_outlined,
+      title: 'No archived Weaves',
+      message: 'Weaves you archive will appear here.',
+      children: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Back to Weaves'),
         ),
-      ),
+      ],
     );
   }
 
@@ -192,30 +184,23 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
       appBar: AppBar(title: const Text('Archived Weaves')),
       body: archivedWeaves.isEmpty
           ? _emptyState()
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              children: [for (final weave in archivedWeaves) _weaveCard(weave)],
+          : // A plain scroll view (not a lazy ListView) so every archived card
+            // is built even when the list is longer than the viewport; the
+            // compact card keeps a full set of archived Weaves reachable.
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                Loom.space12,
+                0,
+                Loom.space12,
+                Loom.space16,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final weave in archivedWeaves) _weaveCard(weave),
+                ],
+              ),
             ),
     );
   }
-}
-
-/// Formats [date] as a short neutral date (e.g. 'Jan 15, 2025') for the
-/// card's start-state line.
-String _formatStartDate(DateTime date) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }

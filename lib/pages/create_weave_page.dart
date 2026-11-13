@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/weave.dart';
 import '../services/weave_store.dart';
+import '../theme/loom_tokens.dart';
 
 /// Minimal page for starting a new weave: a title and a default first thread.
 /// The result is saved as a draft.
@@ -61,23 +62,27 @@ class _CreateWeavePageState extends State<CreateWeavePage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Create a Weave')),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Loom.space16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Name this weave.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _controller,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                hintText: 'Weave title',
+            Text(
+              'Name this weave.',
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Loom.space12),
+            TextField(
+              controller: _controller,
+              decoration: const InputDecoration(labelText: 'Weave title'),
+            ),
+            const SizedBox(height: Loom.space12),
             FilledButton(
               onPressed: _canCreate ? _create : null,
               child: const Text('Create'),
