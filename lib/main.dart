@@ -1,16 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_shell.dart';
-import 'theme/loom_theme.dart';
-import 'widgets/loom/loom_splash.dart';
+import 'blocs/weave_book_bloc.dart';
 import 'services/notification/notification_registry.dart';
 import 'services/notification/notification_scheduler.dart';
 import 'services/notification/notification_service.dart';
 import 'services/notification/tap_controller.dart';
-import 'services/weave_store.dart';
+import 'services/weave_repository.dart';
+import 'theme/loom_theme.dart';
+import 'widgets/loom/loom_splash.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,23 +28,21 @@ class LessonLoomApp extends StatefulWidget {
 
 class _LessonLoomAppState extends State<LessonLoomApp>
     with WidgetsBindingObserver {
-  WeaveStore? _store;
+  WeaveBookBloc? _bloc;
   NotificationTapController? _tapController;
-  bool _resyncScheduled = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Notifications are an enhancement, never a launch blocker: if the
-    // plugin fails to initialize the app still runs without reminders.
     _initialize();
   }
 
   Future<void> _initialize() async {
     final tapController = NotificationTapController();
-    WeaveStore store;
-    NotificationTapController? controllerForUi = tapController;
+    WeaveBookBloc bloc;
+    // Notifications are an enhancement, never a launch blocker: if the
+    // plugin fails to initialize the app still runs without reminders.
     try {
       final service = LocalNotificationService();
       await service.initialize(onTapped: tapController.post);
@@ -51,22 +51,24 @@ class _LessonLoomAppState extends State<LessonLoomApp>
         service: service,
         registry: NotificationRegistry(prefs),
       );
-      store = await WeaveStore.create(notificationScheduler: scheduler);
-      // Self-heal: resync all alarms (extends the rolling window, replaces
-      // lost alarms, cancels stale ones).
-      unawaited(scheduler.resyncAll(store.listWeaves()));
+      bloc = WeaveBookBloc(
+        repository: await PrefsWeaveRepository.create(),
+        notificationScheduler: scheduler,
+      );
     } catch (error) {
-      // Notifications disabled for this run; the rest of the app works.
-      store = await WeaveStore.create();
+      bloc = WeaveBookBloc(
+        repository: await PrefsWeaveRepository.create(),
+      );
       await tapController.dispose();
-      controllerForUi = null;
+      _tapController = null;
       // Keep the debug button useful while diagnosing plugin issues.
       debugPrint('Lesson Loom: notifications disabled: $error');
     }
+    bloc.add(const LoadWeaves());
     if (!mounted) return;
     setState(() {
-      _store = store;
-      _tapController = controllerForUi;
+      _bloc = bloc;
+      _tapController = tapController;
     });
   }
 
@@ -76,37 +78,34 @@ class _LessonLoomAppState extends State<LessonLoomApp>
     if (state != AppLifecycleState.resumed) return;
     // Re-anchor alarms in the device timezone and extend the rolling
     // window whenever the app comes back to the foreground.
-    if (_resyncScheduled) return;
-    final store = _store;
-    final scheduler = store?.notificationScheduler;
-    if (store == null || scheduler == null) return;
-    _resyncScheduled = true;
-    unawaited(
-      scheduler
-          .resyncAll(store.listWeaves())
-          .whenComplete(() => _resyncScheduled = false),
-    );
+    _bloc?.add(const LoadWeaves());
   }
 
   @override
   void dispose() {
     _tapController?.dispose();
+    _bloc?.close();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = _store;
+    final bloc = _bloc;
     return MaterialApp(
       title: 'Lesson Loom',
       debugShowCheckedModeBanner: false,
       theme: LoomTheme.light(),
       darkTheme: LoomTheme.dark(),
       themeMode: ThemeMode.system,
-      home: store == null
+      home: bloc == null
           ? const LoomSplash()
-          : AppShell(store: store, tapController: _tapController),
+          : MultiBlocProvider(
+              providers: [
+                BlocProvider.value(value: bloc),
+              ],
+              child: AppShell(tapController: _tapController),
+            ),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lesson_loom/pages/import_page.dart';
 import 'package:lesson_loom/prompts/import_prompt.dart';
+import 'package:lesson_loom/services/weave_repository.dart';
 import 'package:lesson_loom/services/weave_store.dart';
 
 void main() {
@@ -33,7 +34,13 @@ void main() {
   Future<void> pumpImportPage(WidgetTester tester) async {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MaterialApp(home: ImportPage(store: WeaveStore.fromPreferences(prefs))),
+      MaterialApp(
+        home: ImportPage(
+          store: await WeaveStore.createFromRepository(
+            PrefsWeaveRepository(prefs),
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
   }

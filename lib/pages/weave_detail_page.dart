@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
 import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
 import '../widgets/loom/loom_section_header.dart';
@@ -20,13 +22,9 @@ import '../widgets/loom/loom_status_chip.dart';
 class WeaveDetailPage extends StatefulWidget {
   const WeaveDetailPage({
     super.key,
-    required this.store,
     required this.weaveId,
     required this.onBack,
   });
-
-  /// The shared weave store.
-  final WeaveStore store;
 
   /// The id of the weave to display.
   final String weaveId;
@@ -55,15 +53,17 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
   }
 
   Future<void> _startWeave() async {
+    final bloc = context.read<WeaveBookBloc>();
     // Ask for the notification permission before the first active weave;
     // a refusal never blocks the start itself.
-    await requestNotificationPermissionIfNeeded(widget.store, context);
+    await requestNotificationPermissionIfNeeded(context, widget.weaveId,
+        service: bloc.notificationService, book: bloc.state.book);
     if (!mounted) return;
-    widget.store.startWeave(widget.weaveId, _startDate);
+    bloc.add(WeaveStarted(widget.weaveId, _startDate));
     // The detail stays in place; hiding the form reveals the weave's new
-    // status (Active) read from the store.
+    // status (Active) read from the bloc.
     setState(() => _showStartForm = false);
-    warnAboutOverlappingReminders(widget.store, context, widget.weaveId);
+    warnAboutOverlappingReminders(context, widget.weaveId);
   }
 
   /// The start form for a draft weave: a start date (default today) and the
@@ -100,7 +100,9 @@ class _WeaveDetailPageState extends State<WeaveDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final weave = widget.store.weaveById(widget.weaveId);
+    final weave = context.watch<WeaveBookBloc>().state.book.weaveById(
+          widget.weaveId,
+        );
     if (weave == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;

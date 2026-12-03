@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../domain/weave_book.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_status.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/history_filter_dialog.dart';
@@ -15,14 +18,10 @@ import 'history_question_page.dart';
 class HistoryPage extends StatefulWidget {
   const HistoryPage({
     super.key,
-    required this.store,
     required this.onNavigate,
     required this.filter,
     required this.onClearFilters,
   });
-
-  /// The shared weave store.
-  final WeaveStore store;
 
   /// Selects a primary destination by index (0 Today, 1 Weaves, 2 History).
   final ValueChanged<int> onNavigate;
@@ -40,8 +39,9 @@ class HistoryPage extends StatefulWidget {
 class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
+    final book = context.watch<WeaveBookBloc>().state.book;
     final filter = widget.filter;
-    final rows = widget.store.pastOccurrences();
+    final rows = pastOccurrences(book);
     final visibleRows = filter == null
         ? rows
         : rows
@@ -55,7 +55,7 @@ class _HistoryPageState extends State<HistoryPage> {
     if (filter == null && visibleRows.isEmpty) {
       return _emptyState();
     }
-    // The store returns rows strictly before today, newest day first, then
+    // The book returns rows strictly before today, newest day first, then
     // weave and authored thread order within a day. Group by day, keeping
     // day order; the weave order within a day is chosen by _dateSection.
     final groups = <String, List<ThreadOccurrence>>{};
@@ -89,16 +89,14 @@ class _HistoryPageState extends State<HistoryPage> {
           );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [if (filter != null) _filterBar(filter), content],
+      children: [if (filter != null) _filterBar(book, filter), content],
     );
   }
 
   /// The bar above the list while a filter is active: a chip per active
   /// level (weave, then thread) and the 'Clear filters' action.
-  Widget _filterBar(HistoryFilter filter) {
-    final weave = filter.weaveId == null
-        ? null
-        : widget.store.weaveById(filter.weaveId!);
+  Widget _filterBar(WeaveBook book, HistoryFilter filter) {
+    final weave = filter.weaveId == null ? null : book.weaveById(filter.weaveId!);
     Thread? thread;
     if (filter.threadId != null && weave != null) {
       for (final value in weave.threads) {
@@ -207,27 +205,20 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget _questionCard(ThreadOccurrence row, QuestionOccurrence question) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final response = widget.store.getResponse(
-      dateFromKey(row.date),
-      question.id,
-    );
+    final response = context.watch<WeaveBookBloc>().state.book.responseFor(
+          dateFromKey(row.date),
+          question.id,
+        );
     return LoomCard(
       onTap: () {
-        Navigator.of(context)
-            .push(
-              MaterialPageRoute<void>(
-                builder: (_) => HistoryQuestionPage(
-                  store: widget.store,
-                  row: row,
-                  question: question,
-                ),
-              ),
-            )
-            .then((_) {
-              // The detail page may have stored a response, so rebuild the
-              // list once the occurrence detail is dismissed.
-              if (mounted) setState(() {});
-            });
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => HistoryQuestionPage(
+              row: row,
+              question: question,
+            ),
+          ),
+        );
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

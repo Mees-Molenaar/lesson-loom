@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
 import '../widgets/loom/loom_dialog.dart';
@@ -14,13 +16,9 @@ import '../widgets/loom/loom_dialog.dart';
 class HistoryQuestionPage extends StatefulWidget {
   const HistoryQuestionPage({
     super.key,
-    required this.store,
     required this.row,
     required this.question,
   });
-
-  /// The shared weave store.
-  final WeaveStore store;
 
   /// The thread occurrence this question belongs to.
   final ThreadOccurrence row;
@@ -36,20 +34,17 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 
-  /// The response currently stored for this question, if any.
-  ///
-  /// Drives the save-confirmation branch and the delete button's
-  /// visibility, so it is updated whenever the store changes.
-  String? _currentResponse;
-
   /// The occurrence day as a date-only [DateTime].
   DateTime get _date => dateFromKey(widget.row.date);
 
   @override
   void initState() {
     super.initState();
-    _currentResponse = widget.store.getResponse(_date, widget.question.id);
-    _controller = TextEditingController(text: _currentResponse ?? '');
+    final current = context.read<WeaveBookBloc>().state.book.responseFor(
+          _date,
+          widget.question.id,
+        );
+    _controller = TextEditingController(text: current ?? '');
     _focusNode = FocusNode();
     // The response field takes focus once the page is on screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -66,13 +61,21 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
     super.dispose();
   }
 
+  String? _currentResponse() {
+    return context.read<WeaveBookBloc>().state.book.responseFor(
+          _date,
+          widget.question.id,
+        );
+  }
+
   void _saveResponse() {
     final newText = _controller.text;
     // Close the keyboard so the next system back returns to the list.
     FocusScope.of(context).unfocus();
-    if (_currentResponse == null) {
-      widget.store.setResponse(_date, widget.question.id, newText);
-      setState(() => _currentResponse = newText);
+    if (_currentResponse() == null) {
+      context
+          .read<WeaveBookBloc>()
+          .add(ResponseSet(_date, widget.question.id, newText));
       return;
     }
     _confirmReplacement(newText);
@@ -85,7 +88,7 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
       builder: (dialogContext) => LoomDialog(
         icon: Icons.edit_outlined,
         title: 'Replace existing response?',
-        content: Text(_currentResponse ?? ''),
+        content: Text(_currentResponse() ?? ''),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -93,8 +96,9 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
           ),
           FilledButton(
             onPressed: () {
-              widget.store.setResponse(_date, widget.question.id, newText);
-              setState(() => _currentResponse = newText);
+              context
+                  .read<WeaveBookBloc>()
+                  .add(ResponseSet(_date, widget.question.id, newText));
               Navigator.of(dialogContext).pop();
             },
             child: const Text('Replace response'),
@@ -121,9 +125,10 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
           ),
           FilledButton(
             onPressed: () {
-              widget.store.clearResponse(_date, widget.question.id);
+              context
+                  .read<WeaveBookBloc>()
+                  .add(ResponseCleared(_date, widget.question.id));
               _controller.clear();
-              setState(() => _currentResponse = null);
               Navigator.of(dialogContext).pop();
             },
             child: const Text('Delete response'),
@@ -135,13 +140,14 @@ class _HistoryQuestionPageState extends State<HistoryQuestionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final currentResponse = _currentResponse();
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Thread occurrence'),
         actions: [
-          if (_currentResponse != null)
+          if (currentResponse != null)
             IconButton(
               tooltip: 'Delete response',
               icon: const Icon(Icons.delete_outline),

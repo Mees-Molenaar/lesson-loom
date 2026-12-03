@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_tokens.dart';
 
 /// Minimal page for starting a new weave: a title and a default first thread.
 /// The result is saved as a draft.
 class CreateWeavePage extends StatefulWidget {
-  const CreateWeavePage({super.key, required this.store});
-
-  final WeaveStore store;
+  const CreateWeavePage({super.key});
 
   @override
   State<CreateWeavePage> createState() => _CreateWeavePageState();
@@ -56,7 +56,7 @@ class _CreateWeavePageState extends State<CreateWeavePage> {
         ),
       ],
     );
-    widget.store.saveWeave(weave);
+    context.read<WeaveBookBloc>().add(WeaveSaved(weave));
     Navigator.of(context).pop();
   }
 

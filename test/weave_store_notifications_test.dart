@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lesson_loom/models/weave.dart';
 import 'package:lesson_loom/services/notification/notification_registry.dart';
 import 'package:lesson_loom/services/notification/notification_scheduler.dart';
+import 'package:lesson_loom/services/weave_repository.dart';
 import 'package:lesson_loom/services/weave_store.dart';
 
 import 'fakes/fake_notification_service.dart';
@@ -64,7 +65,11 @@ void main() {
       registry: NotificationRegistry(prefs),
       now: () => now,
     );
-    return WeaveStore.fromPreferences(prefs, notificationScheduler: scheduler);
+    final store = await WeaveStore.createFromRepository(
+      PrefsWeaveRepository(prefs),
+      notificationScheduler: scheduler,
+    );
+    return store;
   }
 
   WeaveStore importDraft(WeaveStore store, Weave weave) {
@@ -195,7 +200,9 @@ void main() {
   test('store without a scheduler keeps working (notifications off)', () async {
     SharedPreferences.setMockInitialValues(const {});
     final prefs = await SharedPreferences.getInstance();
-    final store = WeaveStore.fromPreferences(prefs);
+    final store = await WeaveStore.createFromRepository(
+      PrefsWeaveRepository(prefs),
+    );
 
     store.importWeaveDraft(weaveJson(activeWeave(startDate: now)));
     store.startWeave('weave-1', now);

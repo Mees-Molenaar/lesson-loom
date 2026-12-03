@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../models/weave.dart';
-import '../weave_store.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../blocs/weave_book_bloc.dart';
+import '../../domain/weave_book.dart';
 
 /// The times of day (minutes) at which [weave] has a reminder.
 Set<int> reminderTimes(Weave weave) {
@@ -19,11 +21,11 @@ Set<int> reminderTimes(Weave weave) {
 /// weave whose times overlap another active weave means the user will get a
 /// notification from each. Because reminder times were not visible in the UI,
 /// such duplicates were impossible to see coming.
-List<String> overlappingReminderTitles(WeaveStore store, Weave weave) {
+List<String> overlappingReminderTitles(WeaveBook book, Weave weave) {
   final times = reminderTimes(weave);
   if (times.isEmpty) return const [];
   return [
-    for (final other in store.listWeaves())
+    for (final other in book.weaves)
       if (other.id != weave.id && other.status == WeaveStatus.active)
         if (reminderTimes(other).any(times.contains)) other.title,
   ];
@@ -33,13 +35,14 @@ List<String> overlappingReminderTitles(WeaveStore store, Weave weave) {
 /// and overlaps the reminder times of another active weave. Does nothing
 /// when there is no overlap.
 void warnAboutOverlappingReminders(
-  WeaveStore store,
   BuildContext context,
   String startedWeaveId,
 ) {
-  final weave = store.weaveById(startedWeaveId);
+  final book = _bookOf(context);
+  if (book == null) return;
+  final weave = book.weaveById(startedWeaveId);
   if (weave == null || weave.status != WeaveStatus.active) return;
-  final titles = overlappingReminderTitles(store, weave);
+  final titles = overlappingReminderTitles(book, weave);
   if (titles.isEmpty || !context.mounted) return;
   final quoted = titles.map((title) => '"$title"').join(' and ');
   final scheme = Theme.of(context).colorScheme;
@@ -63,4 +66,10 @@ void warnAboutOverlappingReminders(
       ),
     ),
   );
+}
+
+/// Reads the current book from the context, if a bloc is available.
+WeaveBook? _bookOf(BuildContext context) {
+  final bloc = context.read<WeaveBookBloc>();
+  return bloc.state.book;
 }

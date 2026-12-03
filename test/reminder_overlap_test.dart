@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:lesson_loom/models/weave.dart';
 import 'package:lesson_loom/services/notification/reminder_overlap.dart';
+import 'package:lesson_loom/services/weave_repository.dart';
 import 'package:lesson_loom/services/weave_store.dart';
 
 Weave weaveWith(
@@ -52,7 +53,9 @@ void main() {
   Future<WeaveStore> storeWith(List<Weave> weaves) async {
     SharedPreferences.setMockInitialValues(const {});
     final prefs = await SharedPreferences.getInstance();
-    final store = WeaveStore.fromPreferences(prefs);
+    final store = await WeaveStore.createFromRepository(
+      PrefsWeaveRepository(prefs),
+    );
     for (final weave in weaves) {
       store.importWeaveDraft(weaveJson(weave));
       if (weave.status == WeaveStatus.active) {

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
 import '../models/weave.dart';
+import '../models/weave_codec.dart';
 import '../prompts/import_prompt.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_status.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
@@ -12,9 +14,7 @@ import '../widgets/loom/loom_dialog.dart';
 /// Page that reads a `lesson-loom` import document from a text field, shows a
 /// review of the parsed weave, and saves it as a draft on confirmation.
 class ImportPage extends StatefulWidget {
-  const ImportPage({super.key, required this.store});
-
-  final WeaveStore store;
+  const ImportPage({super.key});
 
   @override
   State<ImportPage> createState() => _ImportPageState();
@@ -50,7 +50,7 @@ class _ImportPageState extends State<ImportPage> {
       _problem = null;
       _source = _controller.text;
       try {
-        _review = parseWeaveImport(_source);
+        _review = WeaveCodec.parseImport(_source);
       } on FormatException catch (error) {
         _problem = 'This import could not be read: ${error.message}';
       }
@@ -59,7 +59,7 @@ class _ImportPageState extends State<ImportPage> {
 
   void _confirm() {
     if (_review == null) return;
-    widget.store.importWeaveDraft(_source);
+    context.read<WeaveBookBloc>().add(WeaveImported(_source));
     Navigator.of(context).pop();
   }
 
@@ -225,7 +225,7 @@ class _ImportPageState extends State<ImportPage> {
                         Expanded(child: Text(thread.title)),
                       ],
                     ),
-                  ),
+                  )
               ],
             ),
           ),

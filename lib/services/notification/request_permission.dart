@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/weave.dart';
-import '../weave_store.dart';
+import '../../domain/weave_book.dart';
+import 'notification_service.dart';
 
 /// Prompts for the system notification permission at a weave activation
 /// point (starting a weave).
@@ -12,14 +13,14 @@ import '../weave_store.dart';
 /// starts the weave either way, and a short note points at the system
 /// settings.
 Future<void> requestNotificationPermissionIfNeeded(
-  WeaveStore store,
   BuildContext context,
-) async {
-  final service = store.notificationService;
+  String startedWeaveId, {
+  NotificationService? service,
+  WeaveBook? book,
+}) async {
   if (service == null) return;
-  final alreadyActive = store.listWeaves().any(
-    (weave) => weave.status == WeaveStatus.active,
-  );
+  final alreadyActive =
+      book?.weaves.any((weave) => weave.status == WeaveStatus.active) ?? false;
   if (alreadyActive) return;
   if (await service.hasPermission()) return;
   final granted = await service.requestPermission();

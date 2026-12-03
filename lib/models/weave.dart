@@ -1,50 +1,8 @@
-import 'dart:convert';
-import 'dart:math';
+import 'date_util.dart';
 
 /// Sentinel used by [copyWith] implementations to distinguish "not provided"
 /// from an explicit `null` for nullable fields.
 const Object _unset = Object();
-
-/// Strips the time component from [value], keeping only its calendar date.
-DateTime dateOnly(DateTime value) =>
-    DateTime(value.year, value.month, value.day);
-
-/// Formats [date] as an ISO date key (`yyyy-MM-dd`).
-String dateKey(DateTime date) {
-  final value = dateOnly(date);
-  final month = value.month.toString().padLeft(2, '0');
-  final day = value.day.toString().padLeft(2, '0');
-  return '${value.year}-$month-$day';
-}
-
-/// Parses a date key produced by [dateKey].
-DateTime dateFromKey(String key) {
-  final parts = key.split('-');
-  if (parts.length != 3) {
-    throw FormatException("Invalid date key '$key'");
-  }
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  final day = int.tryParse(parts[2]);
-  if (year == null || month == null || day == null) {
-    throw FormatException("Invalid date key '$key'");
-  }
-  return DateTime(year, month, day);
-}
-
-/// Generates a unique, stable identifier prefixed with [prefix].
-///
-/// Ids are generated once (for example at import time) and then persisted, so
-/// they remain stable for the lifetime of the stored entity.
-String generateId(String prefix) {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  final random = Random.secure();
-  final buffer = StringBuffer();
-  for (var index = 0; index < 12; index++) {
-    buffer.write(alphabet[random.nextInt(alphabet.length)]);
-  }
-  return '$prefix-$buffer';
-}
 
 /// Lifecycle state of a [Weave].
 enum WeaveStatus {
@@ -77,18 +35,6 @@ class Recurrence {
   /// One of `daily` or `once`.
   final String type;
 
-  factory Recurrence.fromJson(Map<String, Object?> json) {
-    final type = json['type'] as String? ?? 'daily';
-    switch (type) {
-      case 'daily':
-        return daily;
-      case 'once':
-        return once;
-      default:
-        throw FormatException("Unknown recurrence type '$type'");
-    }
-  }
-
   Map<String, Object?> toJson() => {'type': type};
 
   @override
@@ -115,24 +61,6 @@ class EndPolicy {
 
   factory EndPolicy.afterDays(int days) =>
       EndPolicy(type: 'after_days', days: days);
-
-  factory EndPolicy.fromJson(Map<String, Object?> json) {
-    final type = json['type'] as String? ?? 'never';
-    switch (type) {
-      case 'never':
-        return never;
-      case 'after_days':
-        final days = json['days'];
-        if (days is! int || days < 1) {
-          throw FormatException(
-            "End policy 'after_days' requires a positive integer 'days'",
-          );
-        }
-        return EndPolicy.afterDays(days);
-      default:
-        throw FormatException("Unknown end type '$type'");
-    }
-  }
 
   Map<String, Object?> toJson() => {
     'type': type,
@@ -189,26 +117,6 @@ class Schedule {
     return true;
   }
 
-  factory Schedule.fromJson(Map<String, Object?> json) {
-    final offset = json['startOffsetDays'];
-    if (offset is! int || offset < 0) {
-      throw FormatException(
-        "'startOffsetDays' must be a non-negative integer, got '$offset'",
-      );
-    }
-    final recurrence = json['recurrence'];
-    final end = json['end'];
-    return Schedule(
-      startOffsetDays: offset,
-      recurrence: recurrence is Map<String, Object?>
-          ? Recurrence.fromJson(recurrence)
-          : Recurrence.daily,
-      end: end is Map<String, Object?>
-          ? EndPolicy.fromJson(end)
-          : EndPolicy.never,
-    );
-  }
-
   Map<String, Object?> toJson() => {
     'startOffsetDays': startOffsetDays,
     'recurrence': recurrence.toJson(),
@@ -247,17 +155,6 @@ class Question {
 
   final String id;
   final String text;
-
-  factory Question.fromJson(Map<String, Object?> json) {
-    final text = json['text'];
-    if (text is! String || text.trim().isEmpty) {
-      throw const FormatException("Question 'text' must be a non-empty string");
-    }
-    return Question(
-      id: _nonEmptyString(json['id']) ?? generateId('question'),
-      text: text,
-    );
-  }
 
   Map<String, Object?> toJson() => {'id': id, 'text': text};
 
@@ -305,25 +202,6 @@ class WeaveNotification {
 
   /// Minutes since midnight, used for ordering notifications by time of day.
   int get timeOfDayMinutes => hour * 60 + minute;
-
-  factory WeaveNotification.fromJson(Map<String, Object?> json) {
-    final time = json['time'];
-    final (hour, minute) = time is String ? _parseTime(time) : (8, 0);
-    final message = json['message'];
-    final questions = json['questions'];
-    return WeaveNotification(
-      id: _nonEmptyString(json['id']) ?? generateId('notification'),
-      hour: hour,
-      minute: minute,
-      message: message is String ? message : '',
-      questions: questions is List
-          ? [
-              for (final item in questions)
-                Question.fromJson(_asMap(item, 'notification question')),
-            ]
-          : const [],
-    );
-  }
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -382,30 +260,6 @@ class Thread {
 
   /// Notifications in authored order.
   final List<WeaveNotification> notifications;
-
-  factory Thread.fromJson(Map<String, Object?> json) {
-    final title = json['title'];
-    if (title is! String || title.trim().isEmpty) {
-      throw const FormatException("Thread 'title' must be a non-empty string");
-    }
-    final instruction = json['instruction'];
-    final schedule = json['schedule'];
-    final notifications = json['notifications'];
-    return Thread(
-      id: _nonEmptyString(json['id']) ?? generateId('thread'),
-      title: title,
-      instruction: instruction is String ? instruction : '',
-      schedule: schedule is Map<String, Object?>
-          ? Schedule.fromJson(schedule)
-          : const Schedule(startOffsetDays: 0),
-      notifications: notifications is List
-          ? [
-              for (final item in notifications)
-                WeaveNotification.fromJson(_asMap(item, 'notification')),
-            ]
-          : const [],
-    );
-  }
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -477,29 +331,6 @@ class Weave {
 
   /// Whether the weave has been started at least once.
   bool get isStarted => startDate != null;
-
-  factory Weave.fromJson(Map<String, Object?> json) {
-    final title = json['title'];
-    if (title is! String || title.trim().isEmpty) {
-      throw const FormatException("Weave 'title' must be a non-empty string");
-    }
-    final description = json['description'];
-    final startDate = json['startDate'];
-    final threads = json['threads'];
-    return Weave(
-      id: _nonEmptyString(json['id']) ?? generateId('weave'),
-      title: title,
-      description: description is String ? description : null,
-      status: WeaveStatus.parse(json['status']),
-      startDate: startDate is String ? dateFromKey(startDate) : null,
-      threads: threads is List
-          ? [
-              for (final item in threads)
-                Thread.fromJson(_asMap(item, 'thread')),
-            ]
-          : const [],
-    );
-  }
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -574,13 +405,18 @@ class QuestionOccurrence {
 
   Map<String, Object?> toJson() => {'id': id, 'text': text, 'time': time};
 
-  factory QuestionOccurrence.fromJson(Map<String, Object?> json) {
-    return QuestionOccurrence(
-      id: json['id'] as String? ?? '',
-      text: json['text'] as String? ?? '',
-      time: json['time'] as String? ?? '',
-    );
-  }
+  @override
+  bool operator ==(Object other) =>
+      other is QuestionOccurrence &&
+      other.id == id &&
+      other.text == text &&
+      other.time == time;
+
+  @override
+  int get hashCode => Object.hash(id, text, time);
+
+  @override
+  String toString() => 'QuestionOccurrence($id, $text, $time)';
 }
 
 /// Snapshot of one thread's occurrence on a single day, captured from the
@@ -628,92 +464,30 @@ class ThreadOccurrence {
     'questions': [for (final question in questions) question.toJson()],
   };
 
-  factory ThreadOccurrence.fromJson(Map<String, Object?> json) {
-    final questions = json['questions'];
-    return ThreadOccurrence(
-      date: json['date'] as String? ?? '',
-      weaveId: json['weaveId'] as String? ?? '',
-      weaveTitle: json['weaveTitle'] as String? ?? '',
-      threadId: json['threadId'] as String? ?? '',
-      threadTitle: json['threadTitle'] as String? ?? '',
-      instruction: json['instruction'] as String? ?? '',
-      questions: questions is List
-          ? [
-              for (final item in questions)
-                QuestionOccurrence.fromJson(
-                  _asMap(item, 'occurrence question'),
-                ),
-            ]
-          : const [],
-    );
-  }
-}
+  @override
+  bool operator ==(Object other) =>
+      other is ThreadOccurrence &&
+      other.date == date &&
+      other.weaveId == weaveId &&
+      other.weaveTitle == weaveTitle &&
+      other.threadId == threadId &&
+      other.threadTitle == threadTitle &&
+      other.instruction == instruction &&
+      _listsEqual(other.questions, questions);
 
-/// Parses a Lesson Loom import document:
-/// `{"format":"lesson-loom","version":1,"weave":{...}}`.
-///
-/// Missing entity ids are replaced with generated ones; missing optional
-/// fields fall back to their defaults (draft status, no start date, daily
-/// recurrence with no end, `08:00` notification time).
-Weave parseWeaveImport(String source) {
-  Object? decoded;
-  try {
-    decoded = jsonDecode(_unwrapCodeFence(source));
-  } on FormatException catch (error) {
-    throw FormatException('Import JSON could not be decoded: ${error.message}');
-  }
-  final envelope = _asMap(decoded, 'import document');
-  if (envelope['format'] != 'lesson-loom') {
-    throw FormatException("Unsupported import format '${envelope['format']}'");
-  }
-  if (envelope['version'] != 1) {
-    throw FormatException(
-      "Unsupported import version '${envelope['version']}'",
-    );
-  }
-  return Weave.fromJson(_asMap(envelope['weave'], 'weave'));
-}
+  @override
+  int get hashCode => Object.hash(
+    date,
+    weaveId,
+    weaveTitle,
+    threadId,
+    threadTitle,
+    instruction,
+    Object.hashAll(questions),
+  );
 
-/// Strips a single wrapping markdown code fence (for example
-/// ```json ... ```) that LLMs often add around JSON, so pasted LLM
-/// replies can still be imported. Source without such a fence is
-/// returned trimmed but otherwise unchanged.
-String _unwrapCodeFence(String source) {
-  final trimmed = source.trim();
-  if (!trimmed.startsWith('```')) return trimmed;
-  final lines = trimmed.split('\n');
-  if (lines.length < 3) return trimmed;
-  if (!RegExp(r'^```[a-zA-Z0-9_-]*$').hasMatch(lines.first)) return trimmed;
-  if (lines.last.trim() != '```') return trimmed;
-  return lines.sublist(1, lines.length - 1).join('\n');
-}
-
-Map<String, Object?> _asMap(Object? value, String label) {
-  if (value is Map<String, Object?>) return value;
-  throw FormatException("Expected a $label object, got '$value'");
-}
-
-String? _nonEmptyString(Object? value) {
-  if (value is String && value.trim().isNotEmpty) return value;
-  return null;
-}
-
-(int, int) _parseTime(String value) {
-  final parts = value.split(':');
-  if (parts.length != 2) {
-    throw FormatException("Invalid time of day '$value'");
-  }
-  final hour = int.tryParse(parts[0]);
-  final minute = int.tryParse(parts[1]);
-  if (hour == null ||
-      minute == null ||
-      hour < 0 ||
-      hour > 23 ||
-      minute < 0 ||
-      minute > 59) {
-    throw FormatException("Invalid time of day '$value'");
-  }
-  return (hour, minute);
+  @override
+  String toString() => 'ThreadOccurrence($date, $weaveId, $threadId)';
 }
 
 bool _listsEqual<T>(List<T> a, List<T> b) {

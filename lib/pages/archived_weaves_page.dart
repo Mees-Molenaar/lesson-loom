@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
 import '../widgets/loom/loom_dialog.dart';
@@ -20,10 +22,7 @@ import '../widgets/loom/loom_status_chip.dart';
 /// When nothing is archived, an empty state offers a button back to the
 /// Weaves destination.
 class ArchivedWeavesPage extends StatefulWidget {
-  const ArchivedWeavesPage({super.key, required this.store});
-
-  /// The shared weave store.
-  final WeaveStore store;
+  const ArchivedWeavesPage({super.key});
 
   @override
   State<ArchivedWeavesPage> createState() => _ArchivedWeavesPageState();
@@ -43,8 +42,11 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
     PopupMenuItem(value: 'delete', child: Text('Delete')),
   ];
 
-  List<Weave> get _archivedWeaves => widget.store
-      .listWeaves()
+  List<Weave> get _archivedWeaves => context
+      .watch<WeaveBookBloc>()
+      .state
+      .book
+      .weaves
       .where((weave) => weave.status == WeaveStatus.archived)
       .toList();
 
@@ -59,15 +61,14 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
       items: _menuItems,
     );
     if (!mounted) return;
+    final bloc = context.read<WeaveBookBloc>();
     switch (value) {
       case 'restore':
-        widget.store.restoreWeave(weave.id);
-        setState(() {});
+        bloc.add(WeaveStatusChanged(weave.id, WeaveStatus.draft));
       case 'export':
         await _showExport(weave);
       case 'delete':
-        widget.store.deleteWeave(weave.id);
-        setState(() {});
+        bloc.add(WeaveDeleted(weave.id));
     }
   }
 
@@ -99,8 +100,8 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
   }
 
   /// A compact card row matching the [WeavesPage] card look: a status
-  /// avatar, the title, and one meta line with the status, thread count,
-  /// and start state.
+  /// avatar, the title, and one meta line with the status, thread count, and
+  /// start state.
   Widget _weaveCard(Weave weave) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -110,7 +111,6 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
       margin: const EdgeInsets.symmetric(vertical: Loom.space4),
       padding: const EdgeInsets.all(Loom.space8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LoomStatusAvatar(status: weave.status, size: Loom.avatarListSize),
           const SizedBox(width: Loom.space12),
@@ -195,7 +195,6 @@ class _ArchivedWeavesPageState extends State<ArchivedWeavesPage> {
                 Loom.space16,
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final weave in archivedWeaves) _weaveCard(weave),
                 ],

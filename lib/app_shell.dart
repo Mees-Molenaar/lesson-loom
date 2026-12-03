@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'blocs/weave_book_bloc.dart';
+import 'domain/weave_book.dart';
 import 'pages/archived_weaves_page.dart';
 import 'pages/create_weave_page.dart';
 import 'pages/history_page.dart';
@@ -13,7 +16,6 @@ import 'pages/weaves_page.dart';
 import 'services/notification/debug_notification_service.dart';
 import 'services/notification/notification_service.dart';
 import 'services/notification/tap_controller.dart';
-import 'services/weave_store.dart';
 import 'widgets/add_weave_menu.dart';
 import 'widgets/history_filter_dialog.dart';
 
@@ -27,20 +29,33 @@ export 'pages/weaves_page.dart';
 /// [onNavigate] callback they receive with the destination index
 /// (0 Today, 1 Weaves, 2 History). The shared app bar offers the 'Add Weave'
 /// action on every destination.
-class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.store, this.tapController});
-
-  final WeaveStore store;
+class AppShell extends StatelessWidget {
+  const AppShell({super.key, this.tapController});
 
   /// Delivers notification taps for navigation. `null` when notifications
   /// are disabled for this run.
   final NotificationTapController? tapController;
 
   @override
-  State<AppShell> createState() => _AppShellState();
+  Widget build(BuildContext context) {
+    final state = context.watch<WeaveBookBloc>().state;
+    return _AppShell(state: state, tapController: tapController);
+  }
 }
 
-class _AppShellState extends State<AppShell> {
+/// The stateful body of [AppShell]. It reads the current [WeaveBookBlocState]
+/// from the context and hands the navigation target to the pages.
+class _AppShell extends StatefulWidget {
+  const _AppShell({required this.state, this.tapController});
+
+  final WeaveBookBlocState state;
+  final NotificationTapController? tapController;
+
+  @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
   static const List<String> _titles = ['Today', 'Weaves', 'History'];
 
   int _selectedIndex = 0;
@@ -138,7 +153,7 @@ class _AppShellState extends State<AppShell> {
   /// Opens the History filter dialog with one option per weave that has at
   /// least one past occurrence row, including archived weaves.
   Future<void> _openHistoryFilter() async {
-    final rows = widget.store.pastOccurrences();
+    final rows = pastOccurrences(widget.state.book);
     // Rows arrive newest day first, so a weave's first appearance marks its
     // most recent day.
     final seenWeaveIds = <String>{};
@@ -155,7 +170,7 @@ class _AppShellState extends State<AppShell> {
       // weave offers all of its threads, even ones without past rows, so a
       // filter can target a thread that matches no history.
       for (final weaveId in weaveIdsByDay[day]!.reversed) {
-        final weave = widget.store.weaveById(weaveId);
+        final weave = widget.state.book.weaveById(weaveId);
         if (weave == null) continue;
         options.add(WeaveFilterOption(weave: weave, threads: weave.threads));
       }
@@ -191,7 +206,7 @@ class _AppShellState extends State<AppShell> {
             IconButton(
               tooltip: 'Archived Weaves',
               icon: const Icon(Icons.archive_outlined),
-              onPressed: () => _push(ArchivedWeavesPage(store: widget.store)),
+              onPressed: () => _push(const ArchivedWeavesPage()),
             ),
           // The filter applies only to the History destination.
           if (_selectedIndex == 2)
@@ -201,8 +216,8 @@ class _AppShellState extends State<AppShell> {
               onPressed: _openHistoryFilter,
             ),
           AddWeaveMenu(
-            onCreate: () => _push(CreateWeavePage(store: widget.store)),
-            onImport: () => _push(ImportPage(store: widget.store)),
+            onCreate: () => _push(const CreateWeavePage()),
+            onImport: () => _push(const ImportPage()),
           ),
         ],
       ),
@@ -211,17 +226,14 @@ class _AppShellState extends State<AppShell> {
         children: [
           TodayPage(
             key: ValueKey('today-$_selectionGeneration'),
-            store: widget.store,
             onNavigate: _onNavigate,
           ),
           WeavesPage(
             key: ValueKey('weaves-$_selectionGeneration'),
-            store: widget.store,
             initialWeaveId: _tappedWeaveId,
           ),
           HistoryPage(
             key: ValueKey('history-$_selectionGeneration'),
-            store: widget.store,
             onNavigate: _onNavigate,
             filter: _historyFilter,
             onClearFilters: () => setState(() => _historyFilter = null),

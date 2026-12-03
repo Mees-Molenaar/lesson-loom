@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../domain/weave_book.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_status.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
@@ -21,90 +24,36 @@ import 'import_page.dart';
 /// * at least one active weave occurs today — one card per such weave, with
 ///   each thread's full instruction, reminder times, and its questions;
 /// * active weaves exist but nothing occurs today — a neutral note.
-class TodayPage extends StatefulWidget {
-  const TodayPage({super.key, required this.store, required this.onNavigate});
-
-  final WeaveStore store;
+class TodayPage extends StatelessWidget {
+  const TodayPage({super.key, required this.onNavigate});
 
   /// Selects a primary destination by index (0 Today, 1 Weaves, 2 History).
   final ValueChanged<int> onNavigate;
 
   @override
-  State<TodayPage> createState() => _TodayPageState();
-}
-
-class _TodayPageState extends State<TodayPage> {
-  Future<void> _push(Widget page) async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => page));
-    // Create, import, and response writes mutate the shared store without
-    // notifying listeners, so refresh Today after either route returns.
-    if (mounted) setState(() {});
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final weaves = widget.store.listWeaves();
+    final book = context.watch<WeaveBookBloc>().state.book;
     final today = dateOnly(DateTime.now());
+    final weaves = book.weaves;
     final scheduledToday = <(Weave, List<Thread>)>[
       for (final weave in weaves)
         if (weave.status == WeaveStatus.active)
-          (weave, widget.store.threadsOnDate(weave, today)),
+          (weave, threadsOnDate(weave, today)),
     ].where((entry) => entry.$2.isNotEmpty).toList();
     final hasActive = weaves.any((weave) => weave.status == WeaveStatus.active);
 
     // The shared app shell provides the app bar and its 'Add Weave' action;
     // this page only contributes its body.
     return weaves.isEmpty
-        ? _welcomeState()
+        ? _welcomeState(context)
         : !hasActive
-        ? _noActiveState()
+        ? _noActiveState(context)
         : scheduledToday.isEmpty
-        ? _nothingScheduledState()
-        : _scheduledState(scheduledToday);
+        ? _nothingScheduledState(context)
+        : _scheduledState(context, scheduledToday);
   }
 
-  Widget _welcomeState() {
-    return LoomEmptyState(
-      icon: Icons.grid_on,
-      title: 'Welcome to Lesson Loom',
-      message:
-          'Turn lessons into deliberate practice through timely reminders '
-          'and thoughtful reflection.',
-      children: [
-        FilledButton(
-          onPressed: () => _push(CreateWeavePage(store: widget.store)),
-          child: const Text('Create a Weave'),
-        ),
-        const SizedBox(height: Loom.space12),
-        OutlinedButton(
-          onPressed: () => _push(ImportPage(store: widget.store)),
-          child: const Text('Import a Weave'),
-        ),
-      ],
-    );
-  }
-
-  Widget _noActiveState() {
-    return LoomEmptyState(
-      icon: Icons.view_stream,
-      title: 'No active Weaves',
-      children: [
-        TextButton(
-          onPressed: () => widget.onNavigate(1),
-          child: const Text('View Weaves'),
-        ),
-      ],
-    );
-  }
-
-  Widget _nothingScheduledState() {
-    return LoomEmptyState(
-      icon: Icons.check_circle_outline,
-      title: 'Nothing is scheduled today',
-      message: 'There are no practices on your schedule for today.',
-    );
-  }
+  Widget _welcomeState(BuildContext context) {
 
   Widget _scheduledState(List<(Weave, List<Thread>)> scheduledToday) {
     final now = dateOnly(DateTime.now());
@@ -125,6 +74,12 @@ class _TodayPageState extends State<TodayPage> {
         for (final (weave, threads) in scheduledToday)
           _practiceCard(weave, threads),
       ],
+    );
+  }
+
+  Future<void> _push(BuildContext context, Widget page) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page),
     );
   }
 
@@ -214,7 +169,9 @@ class _TodayPageState extends State<TodayPage> {
   ) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final hasResponse = widget.store.getResponse(today, question.id) != null;
+    final hasResponse =
+        context.watch<WeaveBookBloc>().state.book.responseFor(today, question.id) !=
+            null;
     return Container(
       margin: const EdgeInsets.only(top: Loom.space16),
       padding: const EdgeInsets.only(top: Loom.space16),
@@ -260,8 +217,8 @@ class _TodayPageState extends State<TodayPage> {
       time: '',
     );
     _push(
+      context,
       HistoryQuestionPage(
-        store: widget.store,
         row: row,
         question: questionOccurrence,
       ),

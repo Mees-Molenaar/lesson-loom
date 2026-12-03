@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../blocs/weave_book_bloc.dart';
+import '../models/date_util.dart';
 import '../models/weave.dart';
 import '../services/notification/reminder_overlap.dart';
 import '../services/notification/request_permission.dart';
-import '../services/weave_store.dart';
 import '../theme/loom_tokens.dart';
 import '../widgets/loom/loom_card.dart';
 import '../widgets/loom/loom_dialog.dart';
@@ -29,10 +31,7 @@ import 'weave_detail_page.dart';
 /// paused weaves, Finish for active or paused weaves, and Archive for any
 /// regular weave.
 class WeavesPage extends StatefulWidget {
-  const WeavesPage({super.key, required this.store, this.initialWeaveId});
-
-  /// The shared weave store.
-  final WeaveStore store;
+  const WeavesPage({super.key, this.initialWeaveId});
 
   /// When set (for example after a notification tap), the detail view of
   /// this weave is opened as soon as the page is shown.
@@ -53,7 +52,8 @@ class _WeavesPageState extends State<WeavesPage> {
     // tap); only open it when the weave still exists.
     final initialWeaveId = widget.initialWeaveId;
     if (initialWeaveId != null &&
-        widget.store.weaveById(initialWeaveId) != null) {
+        context.read<WeaveBookBloc>().state.book.weaveById(initialWeaveId) !=
+            null) {
       _selectedWeaveId = initialWeaveId;
     }
   }
@@ -63,11 +63,11 @@ class _WeavesPageState extends State<WeavesPage> {
 
   /// The ids of the weaves this state instance has already accounted for.
   ///
-  /// The store carries no change stream, so the page detects additions
-  /// itself. Only a weave that has not been seen before (created or imported
-  /// while this destination is open) is scrolled into view; the initial load
-  /// of pre-existing weaves and later status changes (start, pause, archive)
-  /// never scroll, so the cards above the newest stay reachable.
+  /// The book is an immutable value, so the page detects additions itself by
+  /// comparing the set of weave ids. Only a weave that has not been seen
+  /// before (created or imported while this destination is open) is scrolled
+  /// into view; the initial load of pre-existing weaves and later status
+  /// changes (start, pause, archive) never scroll.
   Set<String>? _seenWeaveIds;
 
   @override
@@ -108,34 +108,29 @@ class _WeavesPageState extends State<WeavesPage> {
       items: items,
     );
     if (!mounted) return;
+    final bloc = context.read<WeaveBookBloc>();
     switch (value) {
       case 'edit':
-        _push(_EditWeavePage(store: widget.store, weave: weave));
+        _push(_EditWeavePage(weave: weave));
       case 'start':
         await _confirmStart(weave);
       case 'pause':
-        widget.store.pauseWeave(weave.id);
-        setState(() {});
+        bloc.add(WeaveStatusChanged(weave.id, WeaveStatus.paused));
       case 'resume':
-        widget.store.resumeWeave(weave.id);
-        setState(() {});
+        bloc.add(WeaveStatusChanged(weave.id, WeaveStatus.active));
       case 'finish':
-        widget.store.finishWeave(weave.id);
-        setState(() {});
+        bloc.add(WeaveStatusChanged(weave.id, WeaveStatus.finished));
       case 'export':
         await _showExport(weave);
       case 'archive':
         await _archiveWeave(weave);
-        if (!mounted) return;
-        setState(() {});
       case 'delete':
         final confirmed = await _confirmDelete(weave);
         if (!mounted) return;
         if (confirmed) {
           if (_selectedWeaveId == weave.id) _selectedWeaveId = null;
-          widget.store.deleteWeave(weave.id);
+          bloc.add(WeaveDeleted(weave.id));
         }
-        setState(() {});
     }
   }
 
@@ -243,7 +238,7 @@ class _WeavesPageState extends State<WeavesPage> {
     final hasHistory =
         startDate != null && startDate.isBefore(dateOnly(DateTime.now()));
     if (!hasHistory) {
-      widget.store.archiveWeave(weave.id);
+      context.read<WeaveBookBloc>().add(WeaveStatusChanged(weave.id, WeaveStatus.archived));
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -268,7 +263,7 @@ class _WeavesPageState extends State<WeavesPage> {
       ),
     );
     if (confirmed ?? false) {
-      widget.store.archiveWeave(weave.id);
+      context.read<WeaveBookBloc>().add(WeaveStatusChanged(weave.id, WeaveStatus.archived));
     }
   }
 
@@ -276,13 +271,13 @@ class _WeavesPageState extends State<WeavesPage> {
   Future<void> _confirmStart(Weave weave) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => _StartWeaveDialog(store: widget.store, weaveId: weave.id),
+      builder: (_) => _StartWeaveDialog(weaveId: weave.id),
     );
     if (!mounted) return;
     setState(() {});
     // The dialog's own context is gone once it pops, so the overlap note is
     // shown from here, only when the user actually started the weave.
-    warnAboutOverlappingReminders(widget.store, context, weave.id);
+    warnAboutOverlappingReminders(context, weave.id);
   }
 
   /// A compact card: a status avatar, the title, the description (when
@@ -367,15 +362,15 @@ class _WeavesPageState extends State<WeavesPage> {
 
   /// Brings a newly added weave's card into view.
   ///
-  /// The store carries no change stream, so the page compares the set of weave
-  /// ids against what it has already seen. Only a weave that has not been seen
-  /// before (created or imported while this destination is open) is scrolled
-  /// into view; the initial load of pre-existing weaves and later status
-  /// changes (start, pause, archive) never scroll, so the cards above the
-  /// newest stay reachable. The scroll is instant and aligns the newest card
-  /// to the bottom of the viewport with the minimum scroll needed.
+  /// The book is an immutable value, so the page compares the set of weave
+  /// ids against what it has already seen. Only a weave that has not been
+  /// seen before (created or imported while this destination is open) is
+  /// scrolled into view; the initial load of pre-existing weaves and later
+  /// status changes (start, pause, archive) never scroll. The scroll is
+  /// instant and aligns the newest card to the bottom of the viewport with
+  /// the minimum scroll needed.
   void _bringNewestWeaveIntoViewIfDataChanged() {
-    final weaves = widget.store.listWeaves();
+    final weaves = context.read<WeaveBookBloc>().state.book.weaves;
     final ids = weaves.map((weave) => weave.id).toSet();
     final seen = _seenWeaveIds;
     _seenWeaveIds = ids;
@@ -417,11 +412,11 @@ class _WeavesPageState extends State<WeavesPage> {
   @override
   Widget build(BuildContext context) {
     _bringNewestWeaveIntoViewIfDataChanged();
+    final book = context.watch<WeaveBookBloc>().state.book;
     final selectedWeaveId = _selectedWeaveId;
     // Fall back to the list when the selected weave no longer exists (for
     // example after it was deleted).
-    if (selectedWeaveId != null &&
-        widget.store.weaveById(selectedWeaveId) != null) {
+    if (selectedWeaveId != null && book.weaveById(selectedWeaveId) != null) {
       // The detail replaces the list inside the destination; the system back
       // button returns to the list instead of leaving the app.
       return PopScope(
@@ -430,19 +425,16 @@ class _WeavesPageState extends State<WeavesPage> {
           if (!didPop) _closeDetail();
         },
         child: WeaveDetailPage(
-          store: widget.store,
           weaveId: selectedWeaveId,
           onBack: _closeDetail,
         ),
       );
     }
-    final allWeaves = widget.store.listWeaves();
-    final weaves = allWeaves
-        .where((weave) => weave.status != WeaveStatus.archived)
-        .toList();
-    final archivedWeaves = allWeaves
-        .where((weave) => weave.status == WeaveStatus.archived)
-        .toList();
+    final allWeaves = book.weaves;
+    final weaves =
+        allWeaves.where((weave) => weave.status != WeaveStatus.archived).toList();
+    final archivedWeaves =
+        allWeaves.where((weave) => weave.status == WeaveStatus.archived).toList();
     if (weaves.isEmpty) {
       // When only archived weaves remain, offer the archive instead of the
       // "no weaves at all" state.
@@ -501,7 +493,7 @@ class _WeavesPageState extends State<WeavesPage> {
       message: 'Your archived Weaves are still available.',
       children: [
         FilledButton(
-          onPressed: () => _push(ArchivedWeavesPage(store: widget.store)),
+          onPressed: () => _push(const ArchivedWeavesPage()),
           child: const Text('View archived Weaves'),
         ),
       ],
@@ -515,12 +507,12 @@ class _WeavesPageState extends State<WeavesPage> {
       message: 'Create or import a Weave to begin practicing your lessons.',
       children: [
         FilledButton(
-          onPressed: () => _push(CreateWeavePage(store: widget.store)),
+          onPressed: () => _push(const CreateWeavePage()),
           child: const Text('Create a Weave'),
         ),
         const SizedBox(height: Loom.space12),
         OutlinedButton(
-          onPressed: () => _push(ImportPage(store: widget.store)),
+          onPressed: () => _push(const ImportPage()),
           child: const Text('Import a Weave'),
         ),
       ],
@@ -533,9 +525,7 @@ class _WeavesPageState extends State<WeavesPage> {
 /// The start date defaults to today and can be edited as an ISO date key;
 /// confirming activates the weave.
 class _StartWeaveDialog extends StatefulWidget {
-  const _StartWeaveDialog({required this.store, required this.weaveId});
-
-  final WeaveStore store;
+  const _StartWeaveDialog({required this.weaveId});
 
   final String weaveId;
 
@@ -569,6 +559,7 @@ class _StartWeaveDialogState extends State<_StartWeaveDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final bloc = context.read<WeaveBookBloc>();
     return LoomDialog(
       icon: Icons.play_circle_outline,
       title: 'Start Weave',
@@ -602,9 +593,10 @@ class _StartWeaveDialogState extends State<_StartWeaveDialog> {
             final startDate = _parseStartDate(_startDateController.text);
             // Ask for the notification permission before the first active
             // weave; a refusal never blocks the start itself.
-            await requestNotificationPermissionIfNeeded(widget.store, context);
+            await requestNotificationPermissionIfNeeded(context, widget.weaveId,
+                service: bloc.notificationService, book: bloc.state.book);
             if (!mounted) return;
-            widget.store.startWeave(widget.weaveId, startDate);
+            bloc.add(WeaveStarted(widget.weaveId, startDate));
             navigator.pop();
           },
           child: const Text('Start Weave'),
@@ -617,11 +609,9 @@ class _StartWeaveDialogState extends State<_StartWeaveDialog> {
 /// Editor for a weave, opened from a card's action menu: the title and
 /// description, plus one instruction field per thread and one field per
 /// question, each prefilled with the current authored value. Saving writes
-/// back through the store and pops the page.
+/// back through the bloc and pops the page.
 class _EditWeavePage extends StatefulWidget {
-  const _EditWeavePage({required this.store, required this.weave});
-
-  final WeaveStore store;
+  const _EditWeavePage({required this.weave});
 
   final Weave weave;
 
@@ -681,29 +671,28 @@ class _EditWeavePageState extends State<_EditWeavePage> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
     final description = _descriptionController.text.trim();
-    widget.store.saveWeave(
-      widget.weave.copyWith(
-        title: title,
-        description: description.isEmpty ? null : description,
-        threads: [
-          for (final thread in widget.weave.threads)
-            thread.copyWith(
-              instruction: _instructionControllers[thread.id]!.text,
-              notifications: [
-                for (final notification in thread.notifications)
-                  notification.copyWith(
-                    questions: [
-                      for (final question in notification.questions)
-                        question.copyWith(
-                          text: _questionControllers[question.id]!.text,
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-        ],
-      ),
+    final updated = widget.weave.copyWith(
+      title: title,
+      description: description.isEmpty ? null : description,
+      threads: [
+        for (final thread in widget.weave.threads)
+          thread.copyWith(
+            instruction: _instructionControllers[thread.id]!.text,
+            notifications: [
+              for (final notification in thread.notifications)
+                notification.copyWith(
+                  questions: [
+                    for (final question in notification.questions)
+                      question.copyWith(
+                        text: _questionControllers[question.id]!.text,
+                      ),
+                  ],
+                ),
+            ],
+          ),
+      ],
     );
+    context.read<WeaveBookBloc>().add(WeaveSaved(updated));
     Navigator.of(context).pop();
   }
 

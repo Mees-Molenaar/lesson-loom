@@ -2,11 +2,12 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesson_loom/models/weave.dart';
+import 'package:lesson_loom/models/weave_codec.dart';
 
 void main() {
   group('parseWeaveImport', () {
     test('parses a full import document with provided ids', () {
-      final weave = parseWeaveImport(
+      final weave = WeaveCodec.parseImport(
         jsonEncode({
           'format': 'lesson-loom',
           'version': 1,
@@ -66,7 +67,7 @@ void main() {
     });
 
     test('generates ids and applies defaults for a minimal document', () {
-      final weave = parseWeaveImport(
+      final weave = WeaveCodec.parseImport(
         jsonEncode({
           'format': 'lesson-loom',
           'version': 1,
@@ -108,7 +109,7 @@ void main() {
     });
 
     test('round-trips through toJson/fromJson', () {
-      final original = parseWeaveImport(
+      final original = WeaveCodec.parseImport(
         jsonEncode({
           'format': 'lesson-loom',
           'version': 1,
@@ -142,7 +143,7 @@ void main() {
         startDate: DateTime(2026, 1, 5),
       );
 
-      final restored = Weave.fromJson(saved.toJson());
+      final restored = WeaveCodec.weaveFromJson(saved.toJson());
 
       expect(restored, saved);
       expect(restored.id, saved.id);
@@ -153,19 +154,19 @@ void main() {
 
     test('rejects unsupported format, version, or missing weave', () {
       expect(
-        () => parseWeaveImport(
+        () => WeaveCodec.parseImport(
           '{"format":"other","version":1,"weave":{"title":"t","threads":[]}}',
         ),
         throwsFormatException,
       );
       expect(
-        () => parseWeaveImport(
+        () => WeaveCodec.parseImport(
           '{"format":"lesson-loom","version":2,"weave":{"title":"t","threads":[]}}',
         ),
         throwsFormatException,
       );
       expect(
-        () => parseWeaveImport('{"format":"lesson-loom","version":1}'),
+        () => WeaveCodec.parseImport('{"format":"lesson-loom","version":1}'),
         throwsFormatException,
       );
     });
@@ -186,21 +187,21 @@ void main() {
           ],
         },
       });
-      final weave = parseWeaveImport('```json\n$raw\n```');
+      final weave = WeaveCodec.parseImport('```json\n$raw\n```');
       expect(weave.title, 'Fenced');
       expect(weave.threads.single.title, 'A thread');
 
       // A fence-like prefix that is not a wrapping fence must not be
       // stripped: the document still fails to decode.
       expect(
-        () => parseWeaveImport('``json\n$raw\n```'),
+        () => WeaveCodec.parseImport('``json\n$raw\n```'),
         throwsFormatException,
       );
     });
 
     test('rejects invalid recurrence, end, and time values', () {
       expect(
-        () => parseWeaveImport(
+        () => WeaveCodec.parseImport(
           jsonEncode({
             'format': 'lesson-loom',
             'version': 1,
@@ -223,7 +224,7 @@ void main() {
         throwsFormatException,
       );
       expect(
-        () => parseWeaveImport(
+        () => WeaveCodec.parseImport(
           jsonEncode({
             'format': 'lesson-loom',
             'version': 1,
@@ -247,7 +248,7 @@ void main() {
         throwsFormatException,
       );
       expect(
-        () => parseWeaveImport(
+        () => WeaveCodec.parseImport(
           jsonEncode({
             'format': 'lesson-loom',
             'version': 1,

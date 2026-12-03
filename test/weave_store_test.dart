@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lesson_loom/models/weave.dart';
+import 'package:lesson_loom/services/weave_repository.dart';
 import 'package:lesson_loom/services/weave_store.dart';
 
 void main() {
@@ -13,7 +14,8 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
-  WeaveStore createStore() => WeaveStore.fromPreferences(prefs);
+  Future<WeaveStore> createStore() =>
+      WeaveStore.createFromRepository(PrefsWeaveRepository(prefs));
 
   String importJson({
     String? weaveId,
@@ -51,8 +53,8 @@ void main() {
   }) => {'time': time, 'message': message, 'questions': questions};
 
   group('importWeaveDraft', () {
-    test('stores the imported weave as a draft', () {
-      final store = createStore();
+    test('stores the imported weave as a draft', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(
         importJson(weaveId: 'w1', title: 'Draft one'),
       );
@@ -61,8 +63,8 @@ void main() {
       expect(store.listWeaves(), [weave]);
     });
 
-    test('avoids id collisions when the same id is imported twice', () {
-      final store = createStore();
+    test('avoids id collisions when the same id is imported twice', () async {
+      final store = await createStore();
       final first = store.importWeaveDraft(
         importJson(weaveId: 'dup', title: 'A'),
       );
@@ -74,8 +76,8 @@ void main() {
       expect(store.listWeaves(), hasLength(2));
     });
 
-    test('saveWeave updates an existing weave in place', () {
-      final store = createStore();
+    test('saveWeave updates an existing weave in place', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(importJson(weaveId: 'w1'));
       store.saveWeave(weave.copyWith(title: 'Edited title'));
       expect(store.listWeaves().single.title, 'Edited title');
@@ -84,8 +86,8 @@ void main() {
   });
 
   group('lifecycle', () {
-    test('applies status changes and records the start date', () {
-      final store = createStore();
+    test('applies status changes and records the start date', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(importJson(weaveId: 'w1'));
 
       final started = store.startWeave(weave.id, DateTime(2026, 1, 10, 15, 30));
@@ -99,12 +101,13 @@ void main() {
       expect(store.restoreWeave(weave.id).status, WeaveStatus.draft);
     });
 
-    test('persists weaves across a fresh store instance', () {
-      createStore()
+    test('persists weaves across a fresh store instance', () async {
+      final store = await createStore();
+      store
         ..importWeaveDraft(importJson(weaveId: 'w1', title: 'Draft one'))
         ..importWeaveDraft(importJson(weaveId: 'w2', title: 'Draft two'));
 
-      final reloaded = createStore();
+      final reloaded = await createStore();
       expect(
         reloaded.listWeaves().map((weave) => weave.title),
         orderedEquals(['Draft one', 'Draft two']),
@@ -113,8 +116,8 @@ void main() {
   });
 
   group('occurrences', () {
-    test('threadsOnDate follows the schedule math', () {
-      final store = createStore();
+    test('threadsOnDate follows the schedule math', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(
         importJson(
           weaveId: 'w1',
@@ -140,166 +143,179 @@ void main() {
       );
     });
 
-    test('occurrencesOnDate lists only active weaves occurring that day', () {
-      final store = createStore();
-      final active = store.importWeaveDraft(
-        importJson(
-          weaveId: 'active',
-          threads: [
-            thread(
-              id: 'active-thread',
-              notifications: [
-                notification(
-                  questions: [
-                    {'id': 'q1', 'text': 'Question one'},
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-      final paused = store.importWeaveDraft(
-        importJson(
-          weaveId: 'paused',
-          threads: [thread(id: 'paused-thread')],
-        ),
-      );
-      final future = store.importWeaveDraft(
-        importJson(
-          weaveId: 'future',
-          threads: [
-            thread(id: 'future-thread', startOffsetDays: 1, recurrence: 'once'),
-          ],
-        ),
-      );
-      store.startWeave(active.id, DateTime(2026, 1, 14));
-      store
-        ..startWeave(paused.id, DateTime(2026, 1, 14))
-        ..pauseWeave(paused.id);
-      store.startWeave(future.id, DateTime(2026, 1, 14));
-
-      final today = store.occurrencesOnDate(DateTime(2026, 1, 14));
-      expect(today, hasLength(1));
-      expect(today.single.weaveId, 'active');
-      expect(today.single.threadId, 'active-thread');
-      expect(today.single.questions.single.text, 'Question one');
-
-      expect(store.occurrencesOnDate(DateTime(2026, 1, 15)), isNotEmpty);
-      expect(store.occurrencesOnDate(DateTime(2026, 1, 13)), isEmpty);
-    });
-
-    test('occurrencesOnDate reflects the current content, not snapshots', () {
-      final store = createStore();
-      final weave = store.importWeaveDraft(
-        importJson(
-          weaveId: 'w1',
-          threads: [
-            thread(
-              id: 't1',
-              notifications: [
-                notification(
-                  questions: [
-                    {'id': 'q1', 'text': 'Before'},
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-      final started = store.startWeave(weave.id, DateTime(2026, 1, 14));
-      final sourceThread = started.threads.single;
-      store.saveWeave(
-        started.copyWith(
-          threads: [
-            sourceThread.copyWith(
-              notifications: [
-                sourceThread.notifications.single.copyWith(
-                  questions: [Question(id: 'q1', text: 'After')],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
-      expect(
+    test(
+      'occurrencesOnDate lists only active weaves occurring that day',
+      () async {
+        final store = await createStore();
+        final active = store.importWeaveDraft(
+          importJson(
+            weaveId: 'active',
+            threads: [
+              thread(
+                id: 'active-thread',
+                notifications: [
+                  notification(
+                    questions: [
+                      {'id': 'q1', 'text': 'Question one'},
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        final paused = store.importWeaveDraft(
+          importJson(
+            weaveId: 'paused',
+            threads: [thread(id: 'paused-thread')],
+          ),
+        );
+        final future = store.importWeaveDraft(
+          importJson(
+            weaveId: 'future',
+            threads: [
+              thread(
+                id: 'future-thread',
+                startOffsetDays: 1,
+                recurrence: 'once',
+              ),
+            ],
+          ),
+        );
+        store.startWeave(active.id, DateTime(2026, 1, 14));
         store
-            .occurrencesOnDate(DateTime(2026, 1, 14))
-            .single
-            .questions
-            .single
-            .text,
-        'After',
-      );
-    });
+          ..startWeave(paused.id, DateTime(2026, 1, 14))
+          ..pauseWeave(paused.id);
+        store.startWeave(future.id, DateTime(2026, 1, 14));
+
+        final today = store.occurrencesOnDate(DateTime(2026, 1, 14));
+        expect(today, hasLength(1));
+        expect(today.single.weaveId, 'active');
+        expect(today.single.threadId, 'active-thread');
+        expect(today.single.questions.single.text, 'Question one');
+
+        expect(store.occurrencesOnDate(DateTime(2026, 1, 15)), isNotEmpty);
+        expect(store.occurrencesOnDate(DateTime(2026, 1, 13)), isEmpty);
+      },
+    );
+
+    test(
+      'occurrencesOnDate reflects the current content, not snapshots',
+      () async {
+        final store = await createStore();
+        final weave = store.importWeaveDraft(
+          importJson(
+            weaveId: 'w1',
+            threads: [
+              thread(
+                id: 't1',
+                notifications: [
+                  notification(
+                    questions: [
+                      {'id': 'q1', 'text': 'Before'},
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        final started = store.startWeave(weave.id, DateTime(2026, 1, 14));
+        final sourceThread = started.threads.single;
+        store.saveWeave(
+          started.copyWith(
+            threads: [
+              sourceThread.copyWith(
+                notifications: [
+                  sourceThread.notifications.single.copyWith(
+                    questions: [Question(id: 'q1', text: 'After')],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        expect(
+          store
+              .occurrencesOnDate(DateTime(2026, 1, 14))
+              .single
+              .questions
+              .single
+              .text,
+          'After',
+        );
+      },
+    );
   });
 
   group('pastOccurrences', () {
-    test('snapshots authored content so later edits do not change history', () {
-      final store = createStore();
-      final weave = store.importWeaveDraft(
-        importJson(
-          weaveId: 'w1',
-          title: 'Original weave',
-          threads: [
-            thread(
-              id: 't1',
-              title: 'Original thread',
-              instruction: 'Original instruction',
-              recurrence: 'once',
-              notifications: [
-                notification(
-                  questions: [
-                    {'id': 'q1', 'text': 'Original question'},
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-      final started = store.startWeave(weave.id, DateTime(2026, 1, 14));
+    test(
+      'snapshots authored content so later edits do not change history',
+      () async {
+        final store = await createStore();
+        final weave = store.importWeaveDraft(
+          importJson(
+            weaveId: 'w1',
+            title: 'Original weave',
+            threads: [
+              thread(
+                id: 't1',
+                title: 'Original thread',
+                instruction: 'Original instruction',
+                recurrence: 'once',
+                notifications: [
+                  notification(
+                    questions: [
+                      {'id': 'q1', 'text': 'Original question'},
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        final started = store.startWeave(weave.id, DateTime(2026, 1, 14));
 
-      final today = DateTime(2026, 1, 15);
-      final before = store.pastOccurrences(today: today);
-      expect(before.single.questions.single.text, 'Original question');
+        final today = DateTime(2026, 1, 15);
+        final before = store.pastOccurrences(today: today);
+        expect(before.single.questions.single.text, 'Original question');
 
-      // Edit the weave after its occurrence snapshot was generated.
-      final sourceThread = started.threads.single;
-      final sourceNotification = sourceThread.notifications.single;
-      store.saveWeave(
-        started.copyWith(
-          title: 'Edited weave',
-          threads: [
-            sourceThread.copyWith(
-              title: 'Edited thread',
-              instruction: 'Edited instruction',
-              notifications: [
-                sourceNotification.copyWith(
-                  questions: [Question(id: 'q1', text: 'Edited question')],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
+        // Edit the weave after its occurrence snapshot was generated.
+        final sourceThread = started.threads.single;
+        final sourceNotification = sourceThread.notifications.single;
+        store.saveWeave(
+          started.copyWith(
+            title: 'Edited weave',
+            threads: [
+              sourceThread.copyWith(
+                title: 'Edited thread',
+                instruction: 'Edited instruction',
+                notifications: [
+                  sourceNotification.copyWith(
+                    questions: [Question(id: 'q1', text: 'Edited question')],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
 
-      // A restarted store must still show the original snapshot.
-      final reloaded = createStore();
-      final row = reloaded.pastOccurrences(today: today).single;
-      expect(row.date, '2026-01-14');
-      expect(row.weaveTitle, 'Original weave');
-      expect(row.threadTitle, 'Original thread');
-      expect(row.instruction, 'Original instruction');
-      expect(row.questions.single.id, 'q1');
-      expect(row.questions.single.text, 'Original question');
-      expect(row.questions.single.time, '08:00');
-    });
+        // A restarted store must still show the original snapshot.
+        final reloaded = await createStore();
+        final row = reloaded.pastOccurrences(today: today).single;
+        expect(row.date, '2026-01-14');
+        expect(row.weaveTitle, 'Original weave');
+        expect(row.threadTitle, 'Original thread');
+        expect(row.instruction, 'Original instruction');
+        expect(row.questions.single.id, 'q1');
+        expect(row.questions.single.text, 'Original question');
+        expect(row.questions.single.time, '08:00');
+      },
+    );
 
-    test('orders newest first, then weave, thread, and time of day', () {
-      final store = createStore();
+    test('orders newest first, then weave, thread, and time of day', () async {
+      final store = await createStore();
       final a = store.importWeaveDraft(
         importJson(
           weaveId: 'a',
@@ -377,8 +393,8 @@ void main() {
       );
     });
 
-    test('excludes today and drafts without a start date', () {
-      final store = createStore();
+    test('excludes today and drafts without a start date', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(
         importJson(
           weaveId: 'w1',
@@ -400,43 +416,49 @@ void main() {
       expect(store.threadsOnDate(draft, DateTime(2026, 1, 1)), isEmpty);
     });
 
-    test('persists occurrence snapshots across a fresh store instance', () {
-      final store = createStore();
-      final weave = store.importWeaveDraft(
-        importJson(
-          weaveId: 'w1',
-          threads: [
-            thread(
-              id: 't1',
-              notifications: [
-                notification(
-                  questions: [
-                    {'id': 'q1', 'text': 'Q'},
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-      store.startWeave(weave.id, DateTime(2026, 1, 13));
-      expect(store.pastOccurrences(today: DateTime(2026, 1, 15)), hasLength(2));
+    test(
+      'persists occurrence snapshots across a fresh store instance',
+      () async {
+        final store = await createStore();
+        final weave = store.importWeaveDraft(
+          importJson(
+            weaveId: 'w1',
+            threads: [
+              thread(
+                id: 't1',
+                notifications: [
+                  notification(
+                    questions: [
+                      {'id': 'q1', 'text': 'Q'},
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        store.startWeave(weave.id, DateTime(2026, 1, 13));
+        expect(
+          store.pastOccurrences(today: DateTime(2026, 1, 15)),
+          hasLength(2),
+        );
 
-      final reloaded = createStore();
-      final rows = reloaded.pastOccurrences(today: DateTime(2026, 1, 15));
-      expect(
-        rows.map((row) => row.date),
-        orderedEquals(['2026-01-14', '2026-01-13']),
-      );
-      expect(rows.first.questions.single.text, 'Q');
-    });
+        final reloaded = await createStore();
+        final rows = reloaded.pastOccurrences(today: DateTime(2026, 1, 15));
+        expect(
+          rows.map((row) => row.date),
+          orderedEquals(['2026-01-14', '2026-01-13']),
+        );
+        expect(rows.first.questions.single.text, 'Q');
+      },
+    );
   });
 
   group('responses', () {
     test(
       'stores, replaces, and clears responses keyed by date and question',
-      () {
-        final store = createStore();
+      () async {
+        final store = await createStore();
         final date = DateTime(2026, 1, 14);
         store.setResponse(date, 'q1', 'My answer');
         expect(store.getResponse(date, 'q1'), 'My answer');
@@ -446,7 +468,7 @@ void main() {
         store.setResponse(date, 'q1', 'Edited answer');
         expect(store.getResponse(date, 'q1'), 'Edited answer');
 
-        final reloaded = createStore();
+        final reloaded = await createStore();
         expect(reloaded.getResponse(date, 'q1'), 'Edited answer');
         reloaded.clearResponse(date, 'q1');
         expect(reloaded.getResponse(date, 'q1'), isNull);
@@ -455,8 +477,8 @@ void main() {
   });
 
   group('deleteWeave', () {
-    test('removes the weave, its occurrences, and its responses', () {
-      final store = createStore();
+    test('removes the weave, its occurrences, and its responses', () async {
+      final store = await createStore();
       final weave = store.importWeaveDraft(
         importJson(
           weaveId: 'w1',
